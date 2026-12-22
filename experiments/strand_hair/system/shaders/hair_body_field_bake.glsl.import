@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dptxnes5p31hb"
+path="res://.godot/imported/hair_body_field_bake.glsl-04593708035166effb42fad72a4956a1.res"
+
+[deps]
+
+source_file="res://experiments/strand_hair/system/shaders/hair_body_field_bake.glsl"
+dest_files=["res://.godot/imported/hair_body_field_bake.glsl-04593708035166effb42fad72a4956a1.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cvr6m2g7s8hdt"
+path="res://.godot/imported/roof_edges.glsl-36633721c2dd9d195ba80c723560cc1d.res"
+
+[deps]
+
+source_file="res://experiments/weather_fx/system/shaders/roof_edges.glsl"
+dest_files=["res://.godot/imported/roof_edges.glsl-36633721c2dd9d195ba80c723560cc1d.res"]
+
+[params]
+

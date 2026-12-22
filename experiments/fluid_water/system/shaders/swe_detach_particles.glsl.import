@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://kpa545ymll2d"
+path="res://.godot/imported/swe_detach_particles.glsl-7ac10925b5375936e9833408839eb7e1.res"
+
+[deps]
+
+source_file="res://experiments/fluid_water/system/shaders/swe_detach_particles.glsl"
+dest_files=["res://.godot/imported/swe_detach_particles.glsl-7ac10925b5375936e9833408839eb7e1.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://d241n2diecm27"
+path="res://.godot/imported/swe_apply_reabsorb.glsl-2c5d7d812dec765511631d4344eb0f14.res"
+
+[deps]
+
+source_file="res://experiments/fluid_water/system/shaders/swe_apply_reabsorb.glsl"
+dest_files=["res://.godot/imported/swe_apply_reabsorb.glsl-2c5d7d812dec765511631d4344eb0f14.res"]
+
+[params]
+

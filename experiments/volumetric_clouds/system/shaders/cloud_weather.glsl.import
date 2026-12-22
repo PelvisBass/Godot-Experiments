@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bla7rpk5fw84k"
+path="res://.godot/imported/cloud_weather.glsl-b8ef5101cc3dc342ebdb0a76acf954a3.res"
+
+[deps]
+
+source_file="res://experiments/volumetric_clouds/system/shaders/cloud_weather.glsl"
+dest_files=["res://.godot/imported/cloud_weather.glsl-b8ef5101cc3dc342ebdb0a76acf954a3.res"]
+
+[params]
+

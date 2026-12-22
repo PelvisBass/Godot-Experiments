@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://uj17hmt3rqci"
+path="res://.godot/imported/cloud_trace.glsl-8d7ca8f9e32d8887a4556be1ebb85cb4.res"
+
+[deps]
+
+source_file="res://experiments/volumetric_clouds/system/shaders/cloud_trace.glsl"
+dest_files=["res://.godot/imported/cloud_trace.glsl-8d7ca8f9e32d8887a4556be1ebb85cb4.res"]
+
+[params]
+

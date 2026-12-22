@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://baethn8y3ibnn"
+path="res://.godot/imported/cloud_composite.glsl-d3540ad8d61e0b6e4aac15724ec3a59f.res"
+
+[deps]
+
+source_file="res://experiments/volumetric_clouds/system/shaders/cloud_composite.glsl"
+dest_files=["res://.godot/imported/cloud_composite.glsl-d3540ad8d61e0b6e4aac15724ec3a59f.res"]
+
+[params]
+

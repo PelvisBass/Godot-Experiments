@@ -1,0 +1,80 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://experiments/fluid_water/demo/waterfall_flume_controller.gd" id="1_ctrl"]
+[ext_resource type="PackedScene" path="res://experiments/fluid_water/demo/assets/waterfall_flume.glb" id="2_flume"]
+[ext_resource type="Script" path="res://experiments/fluid_water/system/fluid_water_domain.gd" id="3_domain"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1"]
+sky_top_color = Color(0.22, 0.48, 0.80, 1)
+sky_horizon_color = Color(0.74, 0.84, 0.94, 1)
+ground_bottom_color = Color(0.18, 0.21, 0.25, 1)
+ground_horizon_color = Color(0.55, 0.62, 0.68, 1)
+sun_angle_max = 18.0
+sun_curve = 0.08
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("ProceduralSkyMaterial_1")
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+tonemap_mode = 3
+tonemap_exposure = 1.05
+tonemap_white = 6.0
+ssao_enabled = false
+glow_enabled = true
+glow_intensity = 0.22
+glow_bloom = 0.06
+glow_hdr_threshold = 1.7
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(50, 50)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.30, 0.32, 0.36, 1)
+roughness = 0.88
+
+[node name="WaterfallFlumeDemo" type="Node3D"]
+script = ExtResource("1_ctrl")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.766044, -0.492404, 0.413176, 0, 0.642788, 0.766044, -0.642788, -0.586824, 0.492404, 0, 10, 0)
+light_color = Color(1, 0.97, 0.91, 1)
+light_energy = 1.85
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 1.0
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.92, 0.39, 0, -0.39, 0.92, -5.0, 4.6, 7.2)
+fov = 48.0
+near = 0.08
+far = 200.0
+
+[node name="LabFloor" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.62, 0)
+mesh = SubResource("PlaneMesh_floor")
+surface_material_override/0 = SubResource("StandardMaterial3D_floor")
+
+[node name="WaterfallFlume" parent="." instance=ExtResource("2_flume")]
+
+[node name="FluidWaterDomain" type="Node3D" parent="."]
+script = ExtResource("3_domain")
+domain_size = Vector2(10, 8)
+grid_resolution = Vector2i(256, 256)
+initial_water_level = 0.62
+bed_min_y = -0.5
+bed_max_y = 3.5
+paddle_enabled = true
+paddle_amplitude = 1.25
+paddle_period = 1.65
+paddle_x_offset = 4.3
+enable_3d_particles = true
+particle_volume = 3e-05
+breaker_slope_threshold = 0.22
+breaker_speed_threshold = 0.65
+bed_root_path = NodePath("../WaterfallFlume")
+bed_mesh_prefixes = PackedStringArray("TankBed", "TankPiers")

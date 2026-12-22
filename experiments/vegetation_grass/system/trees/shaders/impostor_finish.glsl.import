@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ce14e5haw7g35"
+path="res://.godot/imported/impostor_finish.glsl-33852f9667965d853400aed64e36f561.res"
+
+[deps]
+
+source_file="res://experiments/vegetation_grass/system/trees/shaders/impostor_finish.glsl"
+dest_files=["res://.godot/imported/impostor_finish.glsl-33852f9667965d853400aed64e36f561.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://df70up0cdgnm"
+path="res://.godot/imported/swe_interact.glsl-70ce3417b460c59903cd9c847d97f6c4.res"
+
+[deps]
+
+source_file="res://experiments/fluid_water/system/shaders/swe_interact.glsl"
+dest_files=["res://.godot/imported/swe_interact.glsl-70ce3417b460c59903cd9c847d97f6c4.res"]
+
+[params]
+

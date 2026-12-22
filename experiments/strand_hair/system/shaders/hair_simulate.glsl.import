@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dfsmr2tl1hle3"
+path="res://.godot/imported/hair_simulate.glsl-b2e13598e92ba887e0e485f607c962f8.res"
+
+[deps]
+
+source_file="res://experiments/strand_hair/system/shaders/hair_simulate.glsl"
+dest_files=["res://.godot/imported/hair_simulate.glsl-b2e13598e92ba887e0e485f607c962f8.res"]
+
+[params]
+

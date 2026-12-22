@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://fuycqovkejt4"
+path="res://.godot/imported/swe_render_prep.glsl-e54c0ad1b6e7082c2014f7f268b5a8d4.res"
+
+[deps]
+
+source_file="res://experiments/fluid_water/system/shaders/swe_render_prep.glsl"
+dest_files=["res://.godot/imported/swe_render_prep.glsl-e54c0ad1b6e7082c2014f7f268b5a8d4.res"]
+
+[params]
+

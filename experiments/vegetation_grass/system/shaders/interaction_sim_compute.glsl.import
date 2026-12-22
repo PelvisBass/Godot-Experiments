@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dl33w0gydmskx"
+path="res://.godot/imported/interaction_sim_compute.glsl-38b13c7e9faf04e49d4fcb0f3757db9c.res"
+
+[deps]
+
+source_file="res://experiments/vegetation_grass/system/shaders/interaction_sim_compute.glsl"
+dest_files=["res://.godot/imported/interaction_sim_compute.glsl-38b13c7e9faf04e49d4fcb0f3757db9c.res"]
+
+[params]
+

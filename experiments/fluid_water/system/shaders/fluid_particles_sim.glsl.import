@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://hm5pvaa0gt1p"
+path="res://.godot/imported/fluid_particles_sim.glsl-e84b237f3e748de6a65439456170d364.res"
+
+[deps]
+
+source_file="res://experiments/fluid_water/system/shaders/fluid_particles_sim.glsl"
+dest_files=["res://.godot/imported/fluid_particles_sim.glsl-e84b237f3e748de6a65439456170d364.res"]
+
+[params]
+

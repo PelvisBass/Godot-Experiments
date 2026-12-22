@@ -1,0 +1,76 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://experiments/fluid_water/demo/coastal_cove_controller.gd" id="1_ctrl"]
+[ext_resource type="PackedScene" path="res://experiments/fluid_water/demo/assets/coastal_cove.glb" id="2_cove"]
+[ext_resource type="Script" path="res://experiments/fluid_water/system/fluid_water_domain.gd" id="3_domain"]
+[ext_resource type="Script" path="res://experiments/fluid_water/system/fluid_open_ocean.gd" id="4_ocean"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1"]
+sky_top_color = Color(0.18, 0.44, 0.78, 1)
+sky_horizon_color = Color(0.72, 0.84, 0.94, 1)
+ground_bottom_color = Color(0.10, 0.18, 0.24, 1)
+ground_horizon_color = Color(0.45, 0.60, 0.72, 1)
+sun_angle_max = 16.0
+sun_curve = 0.07
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("ProceduralSkyMaterial_1")
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+tonemap_mode = 3
+tonemap_exposure = 1.05
+tonemap_white = 6.0
+ssao_enabled = false
+glow_enabled = true
+glow_intensity = 0.20
+glow_bloom = 0.05
+glow_hdr_threshold = 1.75
+
+[node name="CoastalCoveDemo" type="Node3D"]
+script = ExtResource("1_ctrl")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.78, -0.45, 0.43, 0, 0.69, 0.72, -0.62, -0.56, 0.54, 0, 18, 0)
+light_color = Color(1, 0.96, 0.89, 1)
+light_energy = 1.95
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 1.0
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.90, 0.42, 0, -0.42, 0.90, 18, 12, 18)
+fov = 48.0
+near = 0.1
+far = 4000.0
+
+[node name="CoastalCove" parent="." instance=ExtResource("2_cove")]
+
+[node name="FluidWaterDomain" type="Node3D" parent="."]
+script = ExtResource("3_domain")
+domain_size = Vector2(40, 40)
+grid_resolution = Vector2i(384, 384)
+initial_water_level = 0.0
+bed_min_y = -4.0
+bed_max_y = 7.0
+manning_n = 0.022
+open_sea_east = true
+ocean_swell_amp = 0.36
+enable_3d_particles = true
+particle_volume = 8e-05
+breaker_slope_threshold = 0.22
+breaker_speed_threshold = 0.75
+absorption_rgb = Vector3(0.42, 0.14, 0.065)
+scatter_color = Color(0.03, 0.17, 0.22, 1)
+refraction_strength = 0.048
+micro_ripple_strength = 0.024
+bed_root_path = NodePath("../CoastalCove")
+bed_mesh_prefixes = PackedStringArray("CoveTerrain", "CoveRocks")
+
+[node name="FluidOpenOcean" type="MeshInstance3D" parent="."]
+script = ExtResource("4_ocean")
+domain_path = NodePath("../FluidWaterDomain")

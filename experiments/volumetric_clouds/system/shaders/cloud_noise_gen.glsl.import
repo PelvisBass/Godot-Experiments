@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bj1jiv61jfjyg"
+path="res://.godot/imported/cloud_noise_gen.glsl-7ad8baffe6ddb2a62deb4e25e69c63a3.res"
+
+[deps]
+
+source_file="res://experiments/volumetric_clouds/system/shaders/cloud_noise_gen.glsl"
+dest_files=["res://.godot/imported/cloud_noise_gen.glsl-7ad8baffe6ddb2a62deb4e25e69c63a3.res"]
+
+[params]
+

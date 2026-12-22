@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dacsc7ef7wuvl"
+path="res://.godot/imported/ground_resize.glsl-2af429e9aecccb3315de536ec0c26d2c.res"
+
+[deps]
+
+source_file="res://experiments/weather_fx/system/shaders/ground_resize.glsl"
+dest_files=["res://.godot/imported/ground_resize.glsl-2af429e9aecccb3315de536ec0c26d2c.res"]
+
+[params]
+

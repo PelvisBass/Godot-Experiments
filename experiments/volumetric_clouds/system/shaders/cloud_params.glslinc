@@ -1,0 +1,78 @@
+// Shared parameters, cloud density model and lighting for the volumetric cloud kernels.
+// Included by every cloud kernel (binding 0). cloud_common.glslinc adds the density model.
+//
+// Units: metres, world space. The planet is a sphere of radius planet_radius whose surface
+// passes through y = ground_y directly below the camera, so the cloud layer is a curved shell.
+
+layout(std140, set = 0, binding = 0) uniform CloudParams {
+	mat4 cam_to_world;      // view -> world
+	mat4 inv_proj;          // clip (Vulkan, reversed Z) -> view
+	mat4 prev_world_to_clip;// world -> previous frame clip (Vulkan)
+	vec4 cam_pos;           // xyz camera world position, w = planet radius
+	vec4 layer;             // x base altitude, y top altitude, z ground_y, w max trace distance
+	vec4 sun_dir;           // xyz toward the sun, w = sun illuminance multiplier
+	vec4 sun_color;         // rgb sun colour, w = time (s)
+	vec4 amb_top;           // rgb sky ambient from above, w = ambient strength
+	vec4 amb_bottom;        // rgb ground-bounce ambient, w = lightning world x
+	vec4 weather;           // x coverage, y dominant type (read by the weather pass only), z density, w erosion
+	vec4 weather2;          // x precipitation, y weather map extent, z shape scale, w detail scale
+	vec4 wind_offset;       // xy bulk advection offset (m), zw detail advection offset (m)
+	vec4 shear;             // xy horizontal offset per metre of height, z curl strength, w lightning altitude (world y)
+	vec4 light;             // x extinction per unit density (1/m), y albedo, z phase g1, w phase g2
+	vec4 light2;            // x lobe blend, y powder strength, z ms_a, w ms_b
+	vec4 light3;            // x ms_c, y octaves, z silver-lining boost, w edge albedo darkening
+	vec4 haze;              // rgb haze colour, w haze density (1/m)
+	vec4 style1;            // x stylize 0..1, y bands, z band softness, w edge hardness
+	vec4 style_shadow;      // rgb shadow tint, w ambient share in stylized mode
+	vec4 style_lit;         // rgb lit tint, w lightning world z
+	vec4 style_rim;         // rgb rim colour, w rim strength
+	vec4 outline;           // rgb ink colour, w strength
+	ivec4 sizes;            // xy full resolution, zw trace resolution
+	ivec4 frame;            // x frame index, y max view steps, z light steps, w debug mode
+	vec4 jitter;            // xy sub-pixel offset (full-res pixels), z history blend, w reset (1)
+	vec4 shadow_map;        // xy origin xz, z extent, w ground-shadow strength
+	vec4 steps;             // x min step, y max step, z step growth (per m of distance), w upper-layer brightness
+	vec4 shape_offset;      // xy wind offset for the shape noise (wrapped at its own tile size), zw cirrus streak direction
+	vec4 type_heights;      // max thickness (m) of x stratus, y stratocumulus, z cumulus, w congestus
+	vec4 fluff;             // x back-scatter phase floor, y crease darkening, z surface sharpness exponent, w anvil
+	vec4 upper;             // x altocumulus altitude, y altocumulus coverage, z cirrus altitude, w cirrus coverage
+	vec4 upper_offset;      // xy altocumulus wind offset, zw cirrus offset along / across its streaks
+	vec4 lod;               // x reduced-rate cone cos (up), y cos (down) (> 1 = off), z light-march LOD distance (m, 0 = off), w lightning strength (0 = dark)
+} P;
+
+const float PI = 3.14159265359;
+
+float remap(float v, float l0, float h0, float l1, float h1) {
+	return l1 + (v - l0) * (h1 - l1) / max(h0 - l0, 1e-5);
+}
+
+float saturate(float x) {
+	return clamp(x, 0.0, 1.0);
+}
+
+// Altitude above the planet surface. Written as (|q|^2 - R^2) / (|q| + R) so a 6,360 km radius
+// keeps centimetre precision in fp32 (the naive length(q) - R cancels catastrophically).
+float altitude_of(vec3 p) {
+	float R = P.cam_pos.w;
+	float dx = p.x - P.cam_pos.x;
+	float dz = p.z - P.cam_pos.z;
+	float y = p.y - P.layer.z;
+	float num = dx * dx + dz * dz + y * y + 2.0 * R * y;
+	float len_q = sqrt(dx * dx + dz * dz + (y + R) * (y + R));
+	return num / (len_q + R);
+}
+
+// Ray vs sphere of altitude `alt` around the planet centre below the camera.
+// Returns (t_near, t_far); t_far < 0 or NaN-free (-1,-1) when missed.
+vec2 ray_shell(float cam_alt, vec3 dir, float alt) {
+	float R = P.cam_pos.w;
+	float b = (R + cam_alt) * dir.y;                // dot(oc, d) with oc = (0, R + h, 0)
+	float c = (cam_alt - alt) * (2.0 * R + cam_alt + alt); // |oc|^2 - r^2, cancellation-free
+	float disc = b * b - c;
+	if (disc < 0.0) {
+		return vec2(-1.0, -1.0);
+	}
+	float s = sqrt(disc);
+	return vec2(-b - s, -b + s);
+}
+

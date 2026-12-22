@@ -1,0 +1,137 @@
+// Cloud density model and lighting helpers (bindings 1-3). Include cloud_params.glslinc before this file (nested includes are not supported).
+
+
+// ---------------------------------------------------------------------------------------------
+// Density model (2.5D: weather map in XZ, noise erosion in 3D)
+// ---------------------------------------------------------------------------------------------
+layout(set = 0, binding = 1) uniform sampler3D shape_tex;   // R perlin-worley, GBA worley fbm
+layout(set = 0, binding = 2) uniform sampler3D detail_tex;  // RGB worley fbm
+layout(set = 0, binding = 3) uniform sampler2D weather_tex; // R coverage, G type, B density, A dome
+layout(set = 0, binding = 9) uniform sampler2D anvil_tex;   // R cumulonimbus within a few km (same mapping)
+
+// Envelope density model. Each weather-map column has a cloud TYPE (0 stratus, 0.25
+// stratocumulus, 0.5 cumulus, 0.75 cumulus congestus, 1 cumulonimbus), which sets how tall the
+// column may grow in metres, and a DOME value that falls off from each cloud cell's core, so tall
+// clouds round over instead of being extruded footprints. The vertical profile x coverage forms the
+// "dimensional profile" (outside -> inside gradient); 3D noise is eroded by its inverse and the
+// result is sharpened with a low exponent, which gives dense, well-defined billowy surfaces.
+
+// Maximum thickness (m) of a column of the given type. Cumulonimbus fill the whole layer.
+float type_thickness(float type) {
+	float full = max(P.layer.y - P.layer.x, 1.0);
+	vec4 th = P.type_heights;
+	float h = type < 0.25 ? mix(th.x, th.y, type / 0.25)
+		: type < 0.5 ? mix(th.y, th.z, (type - 0.25) / 0.25)
+		: type < 0.75 ? mix(th.z, th.w, (type - 0.5) / 0.25)
+		: mix(th.w, full, (type - 0.75) / 0.25);
+	return min(h, full);
+}
+
+vec4 sample_weather(vec3 p) {
+	vec2 uv = (p.xz + P.wind_offset.xy) / P.weather2.y;
+	return textureLod(weather_tex, uv, 0.0);
+}
+
+// Height fraction inside the local column [0, 1], or < 0 / > 1 outside it.
+// dp: dimensional profile (0 at the envelope surface, rising toward the cloud core).
+float cloud_envelope(vec3 p, float alt, out float hf, out float dp, out vec4 wm) {
+	wm = sample_weather(p);
+	float type = wm.g;
+	// Column top: type height scaled by the cell dome (A), so cells dome over.
+	float col_h = type_thickness(type) * mix(0.3, 1.0, wm.a);
+	hf = (alt - P.layer.x) / max(col_h, 1.0);
+	dp = 0.0;
+	if (hf >= 0.0 && hf <= 1.0 && wm.r > 0.001) {
+		// Flat-ish bases, rounded tops. The profile stays full up to the taper so clouds actually
+		// reach their type height; convective types taper over a longer distance, which together
+		// with the cell dome rounds their tops.
+		float bottom = saturate(hf / mix(0.04, 0.10, type));
+		float top = smoothstep(1.0, mix(0.75, 0.4, saturate(type * 2.0)), hf);
+		dp = bottom * top * wm.r;
+	}
+	// Anvil: where a cumulonimbus reaches the top of the layer it spreads out sideways into a flat,
+	// wide sheet. The anvil mask (built from the weather map by cloud_anvil.glsl) says how much
+	// cumulonimbus is within a few km, which grows the sheet well past the tower's own footprint.
+	float layer_h = (alt - P.layer.x) / max(P.layer.y - P.layer.x, 1.0);
+	if (P.fluff.w > 0.001 && layer_h > 0.7 && layer_h < 1.0) {
+		float s = textureLod(anvil_tex, (p.xz + P.wind_offset.xy) / P.weather2.y, 0.0).r;
+		float band = smoothstep(0.72, 0.84, layer_h) * smoothstep(1.0, 0.9, layer_h);
+		float anvil_dp = s * band * P.fluff.w;
+		if (anvil_dp > dp) {
+			dp = anvil_dp;
+			hf = mix(0.6, 1.0, saturate(remap(layer_h, 0.72, 1.0, 0.0, 1.0)));
+		}
+	}
+	return dp;
+}
+
+// Density in [0, ~1] times the weather density. cheap = no detail noise (conservative upper bound).
+float cloud_density_full(vec3 p, bool cheap, out float hf, out float dp) {
+	float alt = altitude_of(p);
+	vec4 wm;
+	float env = cloud_envelope(p, alt, hf, dp, wm);
+	if (env <= 0.0) {
+		return 0.0;
+	}
+	// Shear: higher parts are offset downwind, so towers lean with the wind profile.
+	vec3 sp = p;
+	sp.xz += P.shape_offset.xy + P.shear.xy * (alt - P.layer.x);
+	vec4 n = textureLod(shape_tex, sp / P.weather2.z, 0.0);
+	float worley = n.g * 0.625 + n.b * 0.25 + n.a * 0.125;
+	// Wispy Perlin-Worley near the base, billowy Worley above.
+	float billow_w = saturate(remap(hf, 0.05, 0.35, 0.0, 1.0));
+	float shape_n = mix(n.r * 0.65 + worley * 0.35, worley * 0.7 + n.r * 0.3, billow_w);
+	float detail = 1.0;
+	if (!cheap) {
+		vec3 dp3 = p;
+		dp3.xz += P.wind_offset.zw;
+		vec3 q = dp3 / (P.weather2.w * 3.1);
+		vec3 curl = vec3(sin(q.y * 1.7 + q.z * 2.3), sin(q.z * 1.9 + q.x * 1.3), sin(q.x * 2.1 + q.y * 1.1));
+		dp3 += curl * (P.shear.z * P.weather2.w);
+		vec3 dn = textureLod(detail_tex, dp3 / P.weather2.w, 0.0).rgb;
+		float dfbm = dn.r * 0.625 + dn.g * 0.25 + dn.b * 0.125;
+		// Billowy (cauliflower) detail on top, inverted wispy detail underneath.
+		detail = mix(1.0 - dfbm, dfbm, billow_w);
+	}
+	// Erosion strength from the weather; cheap samples assume the least erosion.
+	float noise = shape_n - (1.0 - detail) * P.weather.w * 0.35;
+	float c = saturate(noise - (1.0 - dp));
+	if (c <= 0.0) {
+		return 0.0;
+	}
+	// Sharpen: thin shell then a quickly dense interior (the "fluffy" defined surface).
+	float c_raw = c;
+	c = pow(c, P.fluff.z);
+	// Bases are thinner and wispier than the body.
+	c *= mix(0.45, 1.0, saturate(hf * 4.0));
+	float hard = P.style1.w;
+	if (hard > 0.001) {
+		// Stylized hard edges: threshold the RAW eroded value, so faint wisps drop out instead of
+		// being promoted to solid shapes.
+		c = mix(c, smoothstep(mix(0.0, 0.05, hard), mix(0.3, 0.09, hard), c_raw) * 0.6, hard);
+	}
+	return c * (wm.b * 2.0) * P.weather.z;
+}
+
+float cloud_density(vec3 p, bool cheap, out float h01) {
+	float dp;
+	return cloud_density_full(p, cheap, h01, dp);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lighting
+// ---------------------------------------------------------------------------------------------
+float hg(float cos_t, float g) {
+	float g2 = g * g;
+	return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * cos_t, 1e-4), 1.5));
+}
+
+float dual_lobe(float cos_t, float g_scale) {
+	return mix(hg(cos_t, P.light.z * g_scale), hg(cos_t, P.light.w * g_scale), P.light2.x);
+}
+
+// Interleaved gradient noise (Jimenez 2014) for ray start jitter.
+float ign(vec2 px, int frame) {
+	px += float(frame % 64) * vec2(5.588238, 5.588238);
+	return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}

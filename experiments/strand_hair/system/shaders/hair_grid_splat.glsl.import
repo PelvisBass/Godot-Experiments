@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dqfopu7vigiju"
+path="res://.godot/imported/hair_grid_splat.glsl-4ac45d61db4a32cb4d3f0021baabdefc.res"
+
+[deps]
+
+source_file="res://experiments/strand_hair/system/shaders/hair_grid_splat.glsl"
+dest_files=["res://.godot/imported/hair_grid_splat.glsl-4ac45d61db4a32cb4d3f0021baabdefc.res"]
+
+[params]
+

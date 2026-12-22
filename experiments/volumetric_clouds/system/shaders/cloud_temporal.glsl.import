@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c7hefewc17pl7"
+path="res://.godot/imported/cloud_temporal.glsl-4be4298345e7eda350cb999e50ba2afb.res"
+
+[deps]
+
+source_file="res://experiments/volumetric_clouds/system/shaders/cloud_temporal.glsl"
+dest_files=["res://.godot/imported/cloud_temporal.glsl-4be4298345e7eda350cb999e50ba2afb.res"]
+
+[params]
+

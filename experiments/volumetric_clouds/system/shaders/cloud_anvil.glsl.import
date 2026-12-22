@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://5m4uu3k58blx"
+path="res://.godot/imported/cloud_anvil.glsl-634a67fa085ff2a1c0ff779efc8171c6.res"
+
+[deps]
+
+source_file="res://experiments/volumetric_clouds/system/shaders/cloud_anvil.glsl"
+dest_files=["res://.godot/imported/cloud_anvil.glsl-634a67fa085ff2a1c0ff779efc8171c6.res"]
+
+[params]
+

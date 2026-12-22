@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://nwvsmmn2c44e"
+path="res://.godot/imported/ripples.glsl-138c3f84a6890135872a4d739ecee0b5.res"
+
+[deps]
+
+source_file="res://experiments/weather_fx/system/shaders/ripples.glsl"
+dest_files=["res://.godot/imported/ripples.glsl-138c3f84a6890135872a4d739ecee0b5.res"]
+
+[params]
+

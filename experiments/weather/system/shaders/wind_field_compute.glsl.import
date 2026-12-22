@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cd58t3i0xyllh"
+path="res://.godot/imported/wind_field_compute.glsl-0c961ae9277f94ce5b1598ed61c92df6.res"
+
+[deps]
+
+source_file="res://experiments/weather/system/shaders/wind_field_compute.glsl"
+dest_files=["res://.godot/imported/wind_field_compute.glsl-0c961ae9277f94ce5b1598ed61c92df6.res"]
+
+[params]
+

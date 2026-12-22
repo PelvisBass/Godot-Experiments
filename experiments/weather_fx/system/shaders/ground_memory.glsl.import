@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cvpus5yi2sfoh"
+path="res://.godot/imported/ground_memory.glsl-154cdc5c7d428434deaeb05ed51585de.res"
+
+[deps]
+
+source_file="res://experiments/weather_fx/system/shaders/ground_memory.glsl"
+dest_files=["res://.godot/imported/ground_memory.glsl-154cdc5c7d428434deaeb05ed51585de.res"]
+
+[params]
+

@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://experiments/vegetation_grass/demo/forest_impostor_controller.gd" id="1_ctrl"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1"]
+sky_top_color = Color(0.22, 0.46, 0.78, 1)
+sky_horizon_color = Color(0.76, 0.83, 0.88, 1)
+ground_bottom_color = Color(0.11, 0.14, 0.09, 1)
+ground_horizon_color = Color(0.52, 0.59, 0.50, 1)
+sun_angle_max = 20.0
+sun_curve = 0.12
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("ProceduralSkyMaterial_1")
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 3
+ambient_light_color = Color(0.76, 0.80, 0.74, 1)
+ambient_light_sky_contribution = 0.45
+ambient_light_energy = 0.48
+tonemap_mode = 3
+tonemap_exposure = 1.02
+ssao_enabled = true
+ssao_radius = 1.0
+ssao_intensity = 1.0
+glow_enabled = true
+glow_intensity = 0.25
+glow_bloom = 0.05
+fog_enabled = true
+fog_light_color = Color(0.74, 0.81, 0.87, 1)
+fog_sun_scatter = 0.12
+fog_density = 0.0014
+fog_aerial_perspective = 0.65
+
+[node name="ForestImpostorDemo" type="Node3D"]
+script = ExtResource("1_ctrl")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.793353, 0.258819, -0.551109, 0, 0.905075, 0.425252, 0.608761, -0.337375, 0.718044, 0, 32, 0)
+light_color = Color(1, 0.93, 0.82, 1)
+light_energy = 2.55
+shadow_enabled = true
+shadow_bias = 0.02
+shadow_normal_bias = 0.3
+shadow_contact_shadows_allow = true
+shadow_contact_shadows_blur = 0.35
+directional_shadow_mode = 2
+directional_shadow_split_1 = 0.08
+directional_shadow_split_2 = 0.22
+directional_shadow_split_3 = 0.52
+directional_shadow_blend_splits = true
+directional_shadow_fade_start = 0.82
+directional_shadow_max_distance = 160.0
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.988, 0.156, 0, -0.156, 0.988, 0, 5.2, 18.5)
+fov = 60.0
+near = 0.12
+far = 650.0

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cl5anjx4d434c"
+path="res://.godot/imported/ssfr_clear.glsl-e95e35ca3722e407d8166fe8b77383a3.res"
+
+[deps]
+
+source_file="res://experiments/fluid_water/system/shaders/ssfr_clear.glsl"
+dest_files=["res://.godot/imported/ssfr_clear.glsl-e95e35ca3722e407d8166fe8b77383a3.res"]
+
+[params]
+

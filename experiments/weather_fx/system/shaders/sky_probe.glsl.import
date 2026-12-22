@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dynm4nd6jptgx"
+path="res://.godot/imported/sky_probe.glsl-4c7b21abde0781fe1b8112879f2cb504.res"
+
+[deps]
+
+source_file="res://experiments/weather_fx/system/shaders/sky_probe.glsl"
+dest_files=["res://.godot/imported/sky_probe.glsl-4c7b21abde0781fe1b8112879f2cb504.res"]
+
+[params]
+

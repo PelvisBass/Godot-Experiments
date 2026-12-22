@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://doaya8bjmug66"
+path="res://.godot/imported/water_capture_opaque.glsl-88aeff3cda0755654d5443a6ce3b1454.res"
+
+[deps]
+
+source_file="res://experiments/fluid_water/system/shaders/water_capture_opaque.glsl"
+dest_files=["res://.godot/imported/water_capture_opaque.glsl-88aeff3cda0755654d5443a6ce3b1454.res"]
+
+[params]
+

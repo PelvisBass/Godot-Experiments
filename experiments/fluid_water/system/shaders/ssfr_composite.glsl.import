@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bswkedvertwb2"
+path="res://.godot/imported/ssfr_composite.glsl-c1dcc162047402722066d34bc35907dc.res"
+
+[deps]
+
+source_file="res://experiments/fluid_water/system/shaders/ssfr_composite.glsl"
+dest_files=["res://.godot/imported/ssfr_composite.glsl-c1dcc162047402722066d34bc35907dc.res"]
+
+[params]
+
