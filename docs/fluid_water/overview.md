@@ -112,5 +112,5 @@ time per frame: about 1 ms for the overview and 2 ms with the camera inside the 
 | Tank volume over 20 s of large waves | -0.25% |
 | Echo of a 41 mm wave from a side, 0.5 m deep: wall / `open_sea_east` / other open side | 83% / 9% / 11% (+X returned 33% before December 22) |
 | Splash in a 16 m pool, motion left after 20 s: walls / all sides open | 9.0 / 0.04 mm |
-| Speed of a crest from the solver's state against tracking it | 3 to 7% too low; √(gh) is 5 to 17% too low |
+| Speed of a crest from the solver's state against tracking it | 0 to 7% too low; √(gh) is 5 to 19% too low |
 | Twelve window resizes | Video memory returns to where it was |
