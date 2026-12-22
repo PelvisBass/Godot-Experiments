@@ -663,6 +663,9 @@ func _build_hud() -> void:
 	_readout.custom_minimum_size.y = 58.0
 	_slider(box, "Brightness", &"brightness", 0.0, 3.0, 1.0)
 	_slider(box, "Rainbow", &"dispersion", 0.0, 1.5, 0.35)
+	_slider(box, "Dirt", &"dirt", 0.0, 1.0, 0.0)
+	_slider(box, "Frost", &"frost", 0.0, 1.0, 0.0)
+	_slider(box, "Water", &"wetness", 0.0, 1.0, 0.0)
 	_label(box, "1 driver   2 chase   3 flashlight\n4 someone else's light   5 beside their lamp   6 rainbow\nWASD move   Shift run   Right mouse look   C view\nL headlights   B high beam   F flashlight\nN other car   R retroreflection   M moon   H hide", 11)
 
 

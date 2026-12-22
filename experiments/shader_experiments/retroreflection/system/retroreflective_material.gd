@@ -16,27 +16,33 @@ enum Grade {
 const GRADES: Dictionary[Grade, Dictionary] = {
 	Grade.PRISMATIC_LONG_RANGE: {
 		&"coefficient": 600.0, &"lobe_width": 0.00375, &"entrance_limit_degrees": 65.5, &"leak_sensitivity": 0.3,
-		&"dispersion": 0.35, &"cell_size": 0.004, &"seam_width": 0.1, &"cell_tilt": 0.006, &"roughness": 0.35,
+		&"dispersion": 0.35, &"cell_size": 0.004, &"seam_width": 0.1, &"cell_tilt": 0.006,
+		&"roughness": 0.35, &"water_loss": 0.1,
 	},
 	Grade.PRISMATIC_WIDE: {
 		&"coefficient": 580.0, &"lobe_width": 0.0085, &"entrance_limit_degrees": 65.5, &"leak_sensitivity": 0.3,
-		&"dispersion": 0.35, &"cell_size": 0.004, &"seam_width": 0.1, &"cell_tilt": 0.006, &"roughness": 0.35,
+		&"dispersion": 0.35, &"cell_size": 0.004, &"seam_width": 0.1, &"cell_tilt": 0.006,
+		&"roughness": 0.35, &"water_loss": 0.1,
 	},
 	Grade.GLASS_BEAD: {
 		&"coefficient": 70.0, &"lobe_width": 0.008, &"entrance_limit_degrees": 80.0, &"leak_sensitivity": 0.0,
-		&"dispersion": 0.0, &"cell_size": 0.0, &"seam_width": 0.0, &"cell_tilt": 0.0, &"roughness": 0.4,
+		&"dispersion": 0.0, &"cell_size": 0.0, &"seam_width": 0.0, &"cell_tilt": 0.0,
+		&"roughness": 0.4, &"water_loss": 0.1,
 	},
 	Grade.FABRIC_TAPE: {
 		&"coefficient": 400.0, &"lobe_width": 0.007, &"entrance_limit_degrees": 85.0, &"leak_sensitivity": 0.0,
-		&"dispersion": 0.0, &"cell_size": 0.0, &"seam_width": 0.0, &"cell_tilt": 0.0, &"roughness": 0.6,
+		&"dispersion": 0.0, &"cell_size": 0.0, &"seam_width": 0.0, &"cell_tilt": 0.0,
+		&"roughness": 0.6, &"water_loss": 0.75,
 	},
 	Grade.MOULDED_REFLECTOR: {
 		&"coefficient": 1500.0, &"lobe_width": 0.004, &"entrance_limit_degrees": 65.5, &"leak_sensitivity": 0.5,
-		&"dispersion": 0.6, &"cell_size": 0.0025, &"seam_width": 0.05, &"cell_tilt": 0.012, &"roughness": 0.15,
+		&"dispersion": 0.6, &"cell_size": 0.0025, &"seam_width": 0.05, &"cell_tilt": 0.012,
+		&"roughness": 0.15, &"water_loss": 0.05,
 	},
 	Grade.ROAD_PAINT: {
 		&"coefficient": 0.03, &"lobe_width": 0.02, &"entrance_limit_degrees": 90.0, &"leak_sensitivity": 0.0,
-		&"dispersion": 0.0, &"cell_size": 0.0, &"seam_width": 0.0, &"cell_tilt": 0.0, &"roughness": 0.8,
+		&"dispersion": 0.0, &"cell_size": 0.0, &"seam_width": 0.0, &"cell_tilt": 0.0,
+		&"roughness": 0.8, &"water_loss": 0.9,
 	},
 }
 

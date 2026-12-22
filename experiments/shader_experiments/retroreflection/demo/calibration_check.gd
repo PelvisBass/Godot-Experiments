@@ -104,4 +104,36 @@ func _run() -> void:
 			var result: Color = await measure(lamp, observation)
 			if maxf(result.r, maxf(result.g, result.b)) > 0.5:
 				print("RAINBOW %4.0f %6.1f  %7.2f %7.2f %7.2f" % [lamp, observation, result.r, result.g, result.b])
+	_material.set_shader_parameter(&"dispersion", 0.35)
+	var clean: float = (await measure(0.0, 0.2)).g
+	for state: Array in [[&"dirt", 0.25], [&"dirt", 0.5], [&"dirt", 1.0], [&"frost", 0.25], [&"frost", 0.5], [&"frost", 1.0]]:
+		_material.set_shader_parameter(state[0], state[1])
+		print("WEATHER %s %.2f keeps %.3f" % [state[0], state[1], await _average_return() / clean])
+		_material.set_shader_parameter(state[0], 0.0)
 	print("CALIBRATION DONE")
+
+
+## Mean over the whole panel, for effects that vary across it.
+func _average_return() -> float:
+	_camera.fov = rad_to_deg(2.0 * atan(0.5 / DISTANCE)) * 0.95
+	var result: Array[float] = []
+	_place(Vector3.BACK, _direction(deg_to_rad(0.2), 0.0))
+	for enabled: bool in [false, true]:
+		_material.set_shader_parameter(&"retro_enabled", enabled)
+		await _read()
+		var image: Image = _view.get_texture().get_image()
+		var sum: float = 0.0
+		for y: int in image.get_height():
+			for x: int in image.get_width():
+				sum += image.get_pixel(x, y).g
+		result.append(sum / float(image.get_width() * image.get_height()))
+	_camera.fov = 0.5
+	_material.set_shader_parameter(&"retro_enabled", false)
+	_place(Vector3.BACK, Vector3.BACK)
+	var grime: Array[Variant] = [_material.get_shader_parameter(&"dirt"), _material.get_shader_parameter(&"frost")]
+	_material.set_shader_parameter(&"dirt", 0.0)
+	_material.set_shader_parameter(&"frost", 0.0)
+	var reference: float = (await _read()).g
+	_material.set_shader_parameter(&"dirt", grime[0])
+	_material.set_shader_parameter(&"frost", grime[1])
+	return (result[1] - result[0]) / (reference * PI)

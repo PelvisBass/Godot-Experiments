@@ -40,6 +40,9 @@ To add the effect to a shader of your own, include `retroreflection.gdshaderinc`
 **Exposure.** Real sheeting is hundreds of times brighter than white paint in the same light. `glare_limit`
 compresses that and keeps the hue. Set it to suit your exposure; 0 is off.
 
+**Dirt, frost and water.** `dirt`, `frost` and `wetness` go from 0 to 1 on any grade. Frost blots out patches, dirt dulls
+the lower part most, and water puts out road paint and safety tape but hardly touches signs (`water_loss`).
+
 | Grade | For |
 | :--- | :--- |
 | `PRISMATIC_LONG_RANGE` | Bright, narrow return |
@@ -68,6 +71,10 @@ leaves after two. It comes back a few degrees from the lamp, with 0.45 to 0.65 �
 closed form, so the shader solves it for the wavelength that reaches the eye and turns it into a colour. No gradient
 texture is involved.
 
+**Weather on the sheet.** The beam crosses a film of dirt twice, so it loses the square of what one crossing lets
+through, while the daytime colour only fades towards `dirt_color`. Frost scatters light by far more than the width of the
+beam, so frosted patches return nothing. Water matters where glass beads lie open to the air and no longer focus.
+
 ## What is real and what is not
 
 | Part | Status |
@@ -78,6 +85,8 @@ texture is involved.
 | Rainbow strength | 35% of a perfect sheet by default. Chosen by eye |
 | Width across the rainbow streak | Chosen by eye; makes the spot easier to find than on a perfect sheet |
 | Beam width of the other grades, and strength of all but `PRISMATIC_WIDE` | Plausible values, not measured |
+| Dirt crossed twice, frost scattering the beam | The mechanism is real; thickness and patches are chosen by eye |
+| `water_loss` of each grade | Plausible values, not measured |
 | `viewer_spread`, `glare_limit`, `brightness` | Artistic controls |
 
 ## Measured
@@ -103,6 +112,19 @@ Rainbow with the lamp at 70°, angles measured from the lamp towards the normal,
 | Expected (0.65 / 0.55 / 0.45 µm) | 7.5° | 6.5° | 4.5° |
 | Brightest in the render | 7° | 6° | 5° |
 
+Share of the return left, averaged over a 1 m panel facing the lamp, 0.2° observation:
+
+| Setting | 0.25 | 0.5 | 1.0 |
+| :--- | :---: | :---: | :---: |
+| `dirt` | 61% | 40% | 18% |
+| `frost` | 89% | 52% | 0% |
+
+The Mobile renderer, run on the same desktop card, gives the same beam within 0.2% and the same rainbow positions. No
+phone or other mobile GPU has been tried.
+
+`AreaLight3D` returns nothing: Godot 4.8 lights the panel with it but does not call a shader's own `light()` for area
+lights. Use spot, omni or directional lights for lamps.
+
 GPU cost, RTX 5070, December 2026. Sheeting filling the whole 2826 x 1587 frame, whole frame time:
 
 | Lamps | Standard material | Glass bead | Prismatic |
@@ -111,7 +133,8 @@ GPU cost, RTX 5070, December 2026. Sheeting filling the whole 2826 x 1587 frame,
 | 8 | 1.03 ms | 1.21 ms | 1.71 ms |
 
 In the demo's driver and rainbow views the whole frame takes 0.65 and 0.53 ms, and turning the effect off changes that
-by less than 0.01 ms.
+by less than 0.01 ms. With a sign close up, half dirt, frost and water together added nothing measurable (0.675 against
+0.672 ms).
 
 ## Demo
 

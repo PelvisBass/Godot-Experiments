@@ -27,6 +27,17 @@ uniform float glare_limit : hint_range(0.0, 50.0) = 0.0;
 uniform float entrance_limit_degrees : hint_range(10.0, 90.0) = 65.5;
 uniform float leak_sensitivity : hint_range(0.0, 1.0) = 0.3;
 
+group_uniforms weather;
+/** Road grime. Thicker towards the bottom, in patches. The beam crosses it twice. */
+uniform float dirt : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 dirt_color : source_color = vec4(0.30, 0.25, 0.19, 1.0);
+/** Share of the surface under hoar frost, which scatters the beam away. */
+uniform float frost : hint_range(0.0, 1.0) = 0.0;
+/** 1 is a film of water over the whole surface. */
+uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+/** Share of the return a full film of water takes away. High where beads are open to the air. */
+uniform float water_loss : hint_range(0.0, 1.0) = 0.1;
+
 group_uniforms rainbow;
 uniform float dispersion : hint_range(0.0, 2.0) = 0.35;
 uniform float dispersion_blur : hint_range(0.003, 0.1) = 0.02;
@@ -52,6 +63,14 @@ vec2 cell_hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
 	q += dot(q, q.yzx + 33.33);
 	return fract((q.xx + q.yz) * q.zy);
+}
+
+float grime_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(cell_hash(i).x, cell_hash(i + vec2(1.0, 0.0)).x, f.x),
+			mix(cell_hash(i + vec2(0.0, 1.0)).x, cell_hash(i + vec2(1.0, 1.0)).x, f.x), f.y);
 }
 
 void fragment() {
@@ -89,6 +108,28 @@ void fragment() {
 		v_retro *= mix(average, inside, detail);
 		ALBEDO *= mix(1.0, mix(0.8, 1.0, inside), detail);
 		v_tilt = (cell_hash(id) - 0.5) * 2.0 * cell_tilt * detail;
+	}
+	if (dirt > 0.0 || frost > 0.0) {
+		vec2 q = UV * surface_size + 17.0;
+		float noise = 0.5 * grime_noise(q * 9.0) + 0.3 * grime_noise(q * 27.0) + 0.2 * grime_noise(q * 110.0);
+		if (dirt > 0.0) {
+			// Transmission of the film for one crossing.
+			float clear = exp(-0.9 * dirt * (0.25 + 1.5 * noise) * (0.6 + 0.8 * UV.y));
+			v_retro *= clear * clear;
+			ALBEDO = mix(dirt_color.rgb, ALBEDO, clear);
+			ROUGHNESS = mix(0.95, ROUGHNESS, clear);
+		}
+		if (frost > 0.0) {
+			// The noise lies between about 0.2 and 0.8, so 0 is clear and 1 is covered.
+			float cover = 1.0 - smoothstep(-0.12, 0.12, noise - mix(0.08, 0.92, frost));
+			v_retro *= 1.0 - cover;
+			ALBEDO = mix(ALBEDO, vec3(0.75, 0.78, 0.82), 0.65 * cover);
+			ROUGHNESS = mix(ROUGHNESS, 0.9, cover);
+		}
+	}
+	if (wetness > 0.0) {
+		v_retro *= 1.0 - wetness * water_loss;
+		ROUGHNESS = mix(ROUGHNESS, 0.08, 0.8 * wetness);
 	}
 }
 
