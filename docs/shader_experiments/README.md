@@ -6,3 +6,4 @@ same `system/` and `demo/` split as the larger experiments, so each can be copie
 | Effect | What it does | Docs |
 | :--- | :--- | :--- |
 | **Retroreflection** | Road signs, studs and safety clothing that light up only for whoever holds the lamp | [retroreflection](retroreflection.md) |
+| **Glass and rain** | Window glass in any tint, with simulated raindrops that stick, run, merge and dry | [glass](glass.md) |

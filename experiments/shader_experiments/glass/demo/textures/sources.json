@@ -1,0 +1,195 @@
+{
+ "road": {
+  "material": "road_europe",
+  "look": "Red cycle street",
+  "changes": {
+   "covers": 0,
+   "seed": 31,
+   "cracks": 0.2,
+   "fatigue": 0.1,
+   "sealed": 0.25,
+   "patches": 0.12,
+   "wear": 0.25
+  }
+ },
+ "paving": {
+  "material": "paving_slabs",
+  "look": "London flagstones",
+  "changes": {}
+ },
+ "curb": {
+  "material": "curb_trim",
+  "look": "European granite",
+  "changes": {}
+ },
+ "brick_red": {
+  "material": "interlocking_pavers",
+  "look": "Dutch brick street",
+  "changes": {
+   "pattern": 1,
+   "count": 16,
+   "wavy": 0,
+   "moss": 0,
+   "wet": 0,
+   "settle": 0.35,
+   "bevel": 0.2,
+   "joint": 0.75,
+   "texture_s": 0.7,
+   "chips": 0.4,
+   "col_a": "#8a4632",
+   "col_b": "#6f3527",
+   "col_c": "#a3614a",
+   "third": 0.3,
+   "dirty": 0.35,
+   "seed": 5
+  }
+ },
+ "brick_buff": {
+  "material": "interlocking_pavers",
+  "look": "Dutch brick street",
+  "changes": {
+   "pattern": 1,
+   "count": 16,
+   "wavy": 0,
+   "moss": 0,
+   "wet": 0,
+   "settle": 0.35,
+   "bevel": 0.2,
+   "joint": 0.75,
+   "texture_s": 0.7,
+   "chips": 0.4,
+   "col_a": "#a58a62",
+   "col_b": "#8d7350",
+   "col_c": "#b79f78",
+   "third": 0.3,
+   "dirty": 0.4,
+   "seed": 9
+  }
+ },
+ "ashlar": {
+  "material": "limestone",
+  "look": "Chapel",
+  "changes": {
+   "blocks": 4,
+   "stains": 0.15,
+   "chisel": 0.2,
+   "pits": 0.2,
+   "joint": 0.8,
+   "vary": 0.9,
+   "mortar": "#5c554a",
+   "seed": 12
+  }
+ },
+ "lawn": {
+  "material": "grass_lawn",
+  "look": "Spring",
+  "changes": {
+   "size": 3,
+   "clover": 0.12,
+   "leaves": 0.02
+  },
+  "size": 3,
+  "opacity": false,
+  "depth": 0.08,
+  "mid": 0.25
+ },
+ "foliage": {
+  "material": "forest_floor",
+  "look": "Autumn",
+  "changes": {
+   "leaves": 1.0,
+   "leaf_size": 5,
+   "twigs": 0,
+   "moss": 0.2,
+   "c1": "#35521c",
+   "c2": "#4a6b25",
+   "c3": "#27401a",
+   "decay": 0.05,
+   "wet": 0.1
+  }
+ },
+ "bark": {
+  "material": "tree_bark",
+  "look": "Old oak",
+  "changes": {},
+  "size": 1,
+  "opacity": false,
+  "depth": 0.05,
+  "mid": 0.5
+ },
+ "deck": {
+  "material": "aged_oak",
+  "look": "Driftwood",
+  "changes": {},
+  "size": 1,
+  "opacity": false,
+  "depth": 0.05,
+  "mid": 0.5
+ },
+ "parquet": {
+  "material": "herringbone_parquet",
+  "look": "(as exported)",
+  "changes": {}
+ },
+ "rug": {
+  "material": "persian_rug",
+  "look": "(as exported)",
+  "changes": {}
+ },
+ "oak": {
+  "material": "aged_oak",
+  "look": "(as exported)",
+  "changes": {}
+ },
+ "leather": {
+  "material": "tufted_leather",
+  "look": "Racing green",
+  "changes": {}
+ },
+ "books": {
+  "material": "book_spines",
+  "look": "(as exported)",
+  "changes": {}
+ },
+ "star_map": {
+  "material": "old_parchment",
+  "look": "Midnight atlas",
+  "changes": {
+   "seed": 12
+  }
+ },
+ "wallpaper": {
+  "material": "damask_velvet",
+  "look": "Moss chapel",
+  "changes": {
+   "repeat_n": 3,
+   "pile": 0.15,
+   "crush": 0,
+   "weave": 0.2,
+   "wear": 0.1,
+   "thread_amount": 0.35,
+   "sheen": 0.2
+  }
+ },
+ "porcelain": {
+  "material": "kintsugi_porcelain",
+  "look": "(as exported)",
+  "changes": {}
+ },
+ "limestone": {
+  "material": "limestone",
+  "look": "(as exported)",
+  "changes": {}
+ },
+ "brass": {
+  "material": "hammered_copper",
+  "look": "Antique brass",
+  "changes": {
+   "seam": 0,
+   "rivets": 0,
+   "dents": 26,
+   "depth": 0.3,
+   "patina": 0.05
+  }
+ }
+}

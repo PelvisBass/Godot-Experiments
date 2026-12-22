@@ -18,7 +18,8 @@ Free to use under the [MIT licence](LICENSE).
     <td align="center"><a href="#volumetric-clouds"><img src="docs/images/thumb_clouds.jpg" alt="Volumetric clouds"><br>Volumetric clouds</a></td>
   </tr>
   <tr>
-    <td align="center"><a href="#shader-experiments"><img src="docs/images/thumb_shaders.jpg" alt="Shader experiments"><br>Shader experiments</a></td>
+    <td align="center"><a href="#retroreflection"><img src="docs/images/thumb_shaders.jpg" alt="Retroreflection"><br>Retroreflection</a></td>
+    <td align="center"><a href="#glass-and-rain"><img src="docs/images/thumb_glass.jpg" alt="Glass and rain"><br>Glass and rain</a></td>
   </tr>
 </table>
 
@@ -200,6 +201,24 @@ on or off, `F` flashlight, `N` other car, `WASD` drive or walk.
 **Cost:** too small to measure in the demo; 0.24 ms if sheeting fills a 2826 × 1587 frame.
 
 **Docs:** [overview](docs/shader_experiments/retroreflection.md)
+
+### Glass and rain
+
+![Close to a wet window, a lit room from outside, every kind of glass, and the window from inside](docs/images/glass.jpg)
+
+Window glass in any tint, and rain that behaves like water on it.
+
+- Seven kinds, from clear to frosted, with tints matched to real glass where figures exist
+- Rain, smoke and other windows stay visible behind clear glass
+- Drops stick until they are too heavy, then run, merge, leave beads behind and stop again
+- One simulation serves every window; wind slants the tracks or drives the drops upwards
+
+**Demo:** `experiments/shader_experiments/glass/demo/glass_demo.tscn`. `1`–`6` views, `T` glass, `N` time of day,
+`V` wind, `C` wipe dry, sliders for rain and tint.
+
+**Cost:** 0.6 to 1.0 ms of frame time at 1080p for the windows and all the rain on them.
+
+**Docs:** [overview](docs/shader_experiments/glass.md)
 
 ---
 

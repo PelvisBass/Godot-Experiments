@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bc1ohwcfl4he"
+path="res://.godot/imported/drops_resolve.glsl-30a8d195f3862fc5b1fa30db962846f0.res"
+
+[deps]
+
+source_file="res://experiments/shader_experiments/glass/system/shaders/drops_resolve.glsl"
+dest_files=["res://.godot/imported/drops_resolve.glsl-30a8d195f3862fc5b1fa30db962846f0.res"]
+
+[params]
+
