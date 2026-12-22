@@ -7,7 +7,8 @@ wound, grabs a railing and is knocked over by whatever really hits it.
 ![Six moments: a shove, stairs, a roof edge, a car, a crate, a shot in the leg](../images/active_ragdoll.jpg)
 
 Copy `experiments/active_ragdoll/system/` into a Godot 4.8 project that uses **Jolt Physics** at **120 physics ticks
-per second**. There are no autoloads and no fixed paths.
+per second**. There are no autoloads and no fixed paths. Set `physics/jolt_physics_3d/simulation/velocity_steps` to 40
+in the project settings if you can: balance gets steadier, and 60 ticks are then enough. Jolt reads it at the start only.
 
 - [Research and architecture](research_and_architecture.md): sources, controller, what the engine does and does not do
 - [Open issues](../../experiments/active_ragdoll/TODO.md)
@@ -114,21 +115,43 @@ time (1804 × 1014 window, from the profiler).
 
 The survivors took 5.4 steps on average. The difference between 40 and 60 N s at 120 Hz is noise.
 
+These are for the engine's default of 10 solver steps. What fails at 60 Hz is the solver, not the balance: too few steps
+leave the joints soft. Measured later, same test:
+
+| Physics rate | Solver steps | 40 and 60 N s | 80 N s |
+| :---: | :---: | :---: | :---: |
+| 60 Hz | 10 | 2 of 64 | - |
+| **60 Hz** | **40** | 62 of 64 | 18 of 32 |
+| 60 Hz | 60 | 63 of 64 | 19 of 32 |
+| 120 Hz | 10 | 58 of 64 | 21 of 32 |
+| 120 Hz | 40 | 63 of 64 | 25 of 32 |
+| 120 Hz | 60 | - | 28 of 32 |
+
+(The 120 Hz row with 40 steps also had 4 instead of 2 position steps.) At 60 Hz with 40 steps all 59 that fell after
+100 and 150 N s got up again. 40 steps cost 0.090 instead of 0.088 ms per tick and character, with 48 standing, so
+60 Hz halves the cost per second.
+
 **Getting up.** On flat ground 29 of 29 were up again after shoves of 100 and 150 N s. After falling down the demo's
 stairs 29 of 30 were up within 30 seconds, but that took two attempts on average.
 
 **Solver.** In eight one-minute runs of the whole street, the widest joint gap per tick had a median of about 2 mm or
 less and stayed under 54 mm in 99.9 % of ticks. The largest was 23 cm, once, in the foot of the person crossing the
 road. The drawn skeleton shows at most 1.5 cm of a gap. Nobody got permanently stuck or fell through the ground.
+In 24 such runs with 40 solver steps, the worst 0.1 % of ticks started at 11 to 55 mm, against 20 to 75 mm in 36 runs
+with 10 steps, and the walker fell once in all, against 17 times. Single large gaps remain, up to 14 cm.
 
 The tools behind these numbers are in `experiments/active_ragdoll/tools/`; each explains its options at the top.
 
 ## Limits
 
-- **60 Hz does not work.** Balance needs 120 ticks per second or more; the component warns below 100.
+- **60 Hz needs more solver steps** than the engine's default of 10; the component warns when they are missing. The
+  street demo itself has only been run at 120 Hz.
 - Tested with one skeleton. Other proportions are measured from the rig, but have not been tried.
 - Strong shoves at 120 Hz still knock over about one in three; a real person would save some of those.
 - Guided walking has no foot placement: it follows the clip over flat ground and does not climb stairs.
-- The elbow stops short of the most bent poses in the jog and sprint clips, by up to 0.9 rad.
+- Elbows bend about one axis. Clips that bend them sideways, by up to 1.2 rad in the jog and sprint clips, are
+  corrected by rolling the upper arm, which keeps the direction of both limbs. A death, a roll and a sword swing in
+  the test set still leave the limits.
+- While jogging and sprinting, the arms trail the clip by 17 to 25 degrees.
 - Characters do not avoid each other or plan ahead, and hands only hold `ActiveRagdollSupport` lines.
 - Local only: nothing is synchronised over a network.

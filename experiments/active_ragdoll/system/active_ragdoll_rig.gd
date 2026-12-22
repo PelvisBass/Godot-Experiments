@@ -104,6 +104,16 @@ func make_shape(i: int) -> Array:
 func sole_corner(k: int) -> Vector3:
 	return sole_center + Vector3(sole_half.x * (1.0 if k == 1 or k == 2 else -1.0), -sole_half.y, sole_half.z * (1.0 if k >= 2 else -1.0))
 
+## Rolls an upper arm about its own length until the forearm bends about the hinge of the elbow. Animations often turn
+## the arm bones another way and bend the elbow sideways, which no elbow can do. Both limbs keep their direction.
+func roll_to_hinge(i: int, upper: Basis, lower: Basis) -> Basis:
+	var along: Vector3 = anchor[i + 1].normalized()
+	var bent: Vector3 = (upper.inverse() * lower * anchor[i + 2].normalized()).slide(along)
+	var forward: Vector3 = Vector3.BACK.slide(along).normalized() # +Z, where the elbow closes to
+	# A straight arm has no plane to bend in, so the roll fades out there.
+	var roll: float = forward.signed_angle_to(bent, along) * smoothstep(0.1, 0.45, bent.length()) if bent.length() > 0.001 else 0.0
+	return upper * Basis(along, clampf(roll, -1.6, 1.6))
+
 ## Joint limit frame and ranges: [frame basis in parent, frame basis in child, lower, upper].
 ## X is the twist axis along the limb, Y and Z are swing. Angles are measured from the frame's centre.
 func limits(i: int) -> Array:

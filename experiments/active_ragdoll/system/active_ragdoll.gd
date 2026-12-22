@@ -17,6 +17,7 @@ const Rig := preload("active_ragdoll_rig.gd")
 ## Largest joint gap in metres that is shown on the skeleton.
 const MAX_DRAWN_GAP: float = 0.015
 const GRAVITY: float = 9.81
+const SOLVER_STEPS: String = "physics/jolt_physics_3d/simulation/velocity_steps"
 const LEG: PackedInt32Array = [Rig.THIGH_L, Rig.THIGH_R]
 const ARM: PackedInt32Array = [Rig.UARM_L, Rig.UARM_R]
 
@@ -69,8 +70,8 @@ var _state_time: float = 0.0
 func _ready() -> void:
 	process_physics_priority = -50
 	if profile == null: profile = ActiveRagdollProfile.new()
-	if Engine.physics_ticks_per_second < 100:
-		push_warning("ActiveRagdoll balances poorly below 120 physics ticks per second (now %d). See docs." % Engine.physics_ticks_per_second)
+	if Engine.physics_ticks_per_second < 100 and int(ProjectSettings.get_setting(SOLVER_STEPS, 10)) < 30:
+		push_warning("ActiveRagdoll cannot balance at %d physics ticks per second with so few solver steps. Set %s to 40 in the project settings, or use 120 ticks." % [Engine.physics_ticks_per_second, SOLVER_STEPS])
 	if skeleton_path.is_empty(): return
 	skeleton = get_node(skeleton_path) as Skeleton3D
 	setup()
@@ -110,6 +111,7 @@ func read_pose() -> void:
 		if i == Rig.PELVIS: pose_pelvis = g.origin
 		elif i == Rig.FOOT_L: pose_feet[0] = g.origin
 		elif i == Rig.FOOT_R: pose_feet[1] = g.origin
+	for i: int in ARM: pose_rot[i] = rig.roll_to_hinge(i, pose_rot[i], pose_rot[i + 1])
 
 ## Writes the simulated pose. Only valid inside the skeleton's modification step.
 func write_pose() -> void:
