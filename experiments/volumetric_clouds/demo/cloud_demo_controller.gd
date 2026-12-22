@@ -183,6 +183,7 @@ func _build_weather_and_clouds() -> void:
 	add_child(weather)
 	clouds = VolumetricClouds.new()
 	clouds.style = CloudStyleProfile.from_preset(CloudStyleProfile.Preset.REALISTIC)
+	clouds.atmosphere_sunlight = 1.0
 	add_child(clouds)
 
 
@@ -261,6 +262,8 @@ func _apply_time_of_day() -> void:
 	var w := weather.get_weather() if weather != null and weather.current != null else {}
 	var sun_strength: float = w.get("sun_strength", 1.0)
 	sun.light_energy = (0.15 + 1.6 * day) * sun_strength
+	if clouds != null:
+		clouds.noon_sun_energy = 1.75 * sun_strength
 	if sky_mat != null:
 		sky_mat.sky_top_color = Color(0.02, 0.03, 0.07).lerp(Color(0.22, 0.42, 0.78), day)
 		sky_mat.sky_horizon_color = Color(0.05, 0.06, 0.1).lerp(Color(0.62, 0.72, 0.85), day).lerp(Color(0.95, 0.55, 0.35), dusk * 0.7)

@@ -53,6 +53,13 @@ extends Node
 @export var haze_color: Color = Color(0.62, 0.72, 0.85)
 @export var auto_haze_color: bool = true
 
+@export_group("Sunset")
+## Colour of the sunlight on the clouds. 0 takes colour and energy of the DirectionalLight3D everywhere. 1 works
+## them out from the air between each cloud and the sun: low clouds redden first, high ones stay lit after sunset.
+@export_range(0.0, 1.0, 0.01) var atmosphere_sunlight: float = 0.0
+## Energy the sun light would have at noon. Replaces the light's own energy as far as `atmosphere_sunlight` is on.
+@export_range(0.0, 16.0, 0.01) var noon_sun_energy: float = 1.0
+
 @export_group("Debug")
 ## 0 off, 1 step count, 2 weather map, 3 distance / altitude bands, 4 direct only, 5 ambient only,
 ## 6 cloud-surface altitude (blue 0 km, green 5 km, red 10 km).
@@ -301,7 +308,8 @@ func _process(delta: float) -> void:
 		s.back_scatter_floor, s.crease_darkening, s.surface_sharpness, s.anvil_spread,
 		s.altocumulus_altitude + ground_height, _weather["alto_coverage"], s.cirrus_altitude + ground_height, _weather["cirrus_coverage"],
 		_alto_x, _alto_z, _cirrus_along, _cirrus_across,
-		_cone_cos(s.reduced_rate_cone_up_deg), _cone_cos(s.reduced_rate_cone_down_deg), s.light_lod_distance, flash.w])
+		_cone_cos(s.reduced_rate_cone_up_deg), _cone_cos(s.reduced_rate_cone_down_deg), s.light_lod_distance, flash.w,
+		atmosphere_sunlight, float(_weather["haze"]), noon_sun_energy * s.sun_intensity, 0.0])
 	effect.max_view_steps = s.max_view_steps
 	effect.full_res_trace = s.full_resolution
 	effect.light_steps = s.light_steps

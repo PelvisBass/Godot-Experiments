@@ -105,6 +105,23 @@ weather map, not by the shell:
 Weather presets now carry `alto_coverage` and `cirrus_coverage` and much higher ceilings. A new
 **Thunderheads** preset (F7) is fair cumulus with a few cumulonimbus growing into anvils.
 
+## Sunset
+
+![The same clouds from 17:42 to 18:12](sunset.jpg)
+
+With `atmosphere_sunlight = 1` the light on a cloud is worked out from the air between it and the sun, for every sample
+of the march: Rayleigh scattering, haze (scaled by the weather) and ozone, with the clear-air coefficients of
+Hillaire 2020 and Schüler's approximation of the air mass over a curved planet. Low clouds turn gold, then red, then
+fall into the shadow of the ground, while altocumulus and cirrus are still lit.
+
+- Set `noon_sun_energy` to what the sun light has at noon; the light's own colour and energy are then not used for the
+  clouds. The default is 0, which takes the light as it is.
+- The air mass is within 15% of a numeric integration from the zenith to 2° below the horizon, at altitudes from 0 to
+  9.5 km. The error is largest at the horizon end.
+- It costs 0.07 ms in the first demo view at noon (2.99 against 3.06 ms GPU).
+- Sky light on the clouds still comes from the simple `auto_ambient` colours, and the demo's sky is a plain gradient,
+  so the sky itself gets dark sooner than it should.
+
 ## Pipeline (one `CompositorEffect`, `POST_SKY`)
 
 1. **Noise (once):** 128³ Perlin-Worley + Worley FBM shape texture, 64³ Worley FBM detail texture (octaves ≈225/112/56 m), each channel stretched to ~[0, 1].
@@ -311,8 +328,7 @@ downscale):**
 - **Grey band at the horizon** from high altitude, where the trace reaches its maximum distance
   and haze takes over. This predates the cloud-types pass.
 - Edges are billowy but lack film-quality fine wisps (64³ detail, finest octave ~56 m).
-- At sunset, backlit edges get strong silver-lining rims; there is still no atmospheric
-  transmittance on the light reaching the clouds, so their colour comes from the demo's sun colour.
+- At sunset, backlit edges get strong silver-lining rims.
 - Stylized presets now darken creases in their shadow band, but Cel Shaded and Ink Outline still
   read mostly as bright flat shapes under a big cumulus sky; Ink Outline is close to a white cutout.
 
@@ -338,7 +354,6 @@ downscale):**
 - Voxel hero clouds with SDF-accelerated marching (Nubis³ direction).
 - Feed a low-res cloud cubemap into the sky so reflections and ambient see the clouds.
 - Light shafts using the shadow map, rain shafts from precipitation.
-- Sunlight transmittance through the atmosphere for sunrise/sunset colouring of the clouds.
 - Upper layers that cast shadows onto the low layer and the ground, and use the stylized branch.
 - Widening with height for towers (a "mushroom" coverage term below the anvil).
 - Distance-based step growth tuned for 10 km layers, to bring Storm-from-above at High under 3 ms.

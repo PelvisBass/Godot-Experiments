@@ -11,7 +11,7 @@ const SHAPE_SIZE := 128
 const DETAIL_SIZE := 64
 const WEATHER_SIZE := 512
 const SHADOW_SIZE := 512
-const UBO_SIZE := 672
+const UBO_SIZE := 688
 const ANVIL_SIZE := 128
 
 ## 19 vec4 (304 bytes) of per-frame parameters packed by VolumetricClouds, in CloudParams order
@@ -19,7 +19,7 @@ const ANVIL_SIZE := 128
 var frame_floats: PackedFloat32Array = PackedFloat32Array()
 ## shadow_map, steps, shape-noise offset, type heights, fluff and upper-layer vec4s.
 var extra_floats: PackedFloat32Array = PackedFloat32Array([0, 0, 1, 0, 30, 900, 0.01, 0, 0, 0, 0, 0,
-	250, 700, 1800, 4500, 0.05, 0.7, 0.35, 0.5, 5000, 0, 9000, 0, 0, 0, 0, 0, 2, 2, 0, 0])
+	250, 700, 1800, 4500, 0.05, 0.7, 0.35, 0.5, 5000, 0, 9000, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 1, 0, 0])
 var max_view_steps: int = 112
 var light_steps: int = 6
 var temporal_blend: float = 0.12

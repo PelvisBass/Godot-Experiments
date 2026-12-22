@@ -38,6 +38,7 @@ layout(std140, set = 0, binding = 0) uniform CloudParams {
 	vec4 upper;             // x altocumulus altitude, y altocumulus coverage, z cirrus altitude, w cirrus coverage
 	vec4 upper_offset;      // xy altocumulus wind offset, zw cirrus offset along / across its streaks
 	vec4 lod;               // x reduced-rate cone cos (up), y cos (down) (> 1 = off), z light-march LOD distance (m, 0 = off), w lightning strength (0 = dark)
+	vec4 air;               // x share of sunlight coloured by the atmosphere (0 = light as given), y haze in that air, z sun illuminance above it
 } P;
 
 const float PI = 3.14159265359;

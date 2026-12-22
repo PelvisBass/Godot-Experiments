@@ -28,6 +28,43 @@ vec3 view_ray(vec2 uv, float raw_depth, out float scene_dist) {
 	return normalize((P.cam_to_world * vec4(dir_v, 0.0)).xyz);
 }
 
+// Air between a point and the edge of the atmosphere, relative to straight up from sea level, for a gas that
+// thins out by a factor of e every `scale_height`. Follows the curve of the planet and goes on below the
+// horizon, where it grows so fast that the ground's shadow follows from it. Schueler, GPU Pro 3 (2012).
+float air_mass(float altitude, float mu, float scale_height) {
+	float x = P.cam_pos.w / scale_height;
+	float h = altitude / scale_height;
+	float c = 1.2533141 * sqrt(x + h); // the value for a horizontal ray, sqrt(pi / 2 x)
+	if (mu >= 0.0) {
+		return c / ((c - 1.0) * mu + 1.0) * exp(-h);
+	}
+	float x0 = sqrt(max(1.0 - mu * mu, 0.0)) * (x + h);
+	return 2.5066283 * sqrt(x0) * exp(min(x - x0, 40.0)) - c / (1.0 - (c - 1.0) * mu) * exp(-h);
+}
+
+// Sunlight left at a point, per colour, relative to a high sun seen from the ground. Coefficients of the clear
+// atmosphere after Hillaire 2020: Rayleigh scattering, haze, ozone absorption.
+vec3 sunlight_through_air(vec3 p, vec3 L) {
+	const vec3 RAYLEIGH = vec3(5.802, 13.558, 33.1) * 1e-6 * 8000.0;
+	const vec3 OZONE = vec3(0.650, 1.881, 0.085) * 1e-6 * 15000.0;
+	float haze = 4.44e-6 * 1200.0 * P.air.y;
+	float R = P.cam_pos.w;
+	vec3 up = normalize(vec3(p.x - P.cam_pos.x, p.y - P.layer.z + R, p.z - P.cam_pos.z));
+	float mu = dot(up, L);
+	float alt = max(altitude_of(p), 0.0);
+	// Ozone sits far above every cloud, around 25 km.
+	float r = (R + alt) / (R + 25000.0);
+	float ozone = 1.0 / sqrt(max(1.0 - r * r * (1.0 - mu * mu), 1e-4));
+	vec3 tau = RAYLEIGH * (air_mass(alt, mu, 8000.0) - 1.0) + OZONE * (ozone - 1.0)
+			+ haze * (air_mass(alt, mu, 1200.0) - 1.0);
+	return exp(-tau);
+}
+
+vec3 sun_at(vec3 p, vec3 L) {
+	vec3 given = P.sun_color.rgb * P.sun_dir.w;
+	return P.air.x > 0.0 ? mix(given, vec3(P.air.z) * sunlight_through_air(p, L), P.air.x) : given;
+}
+
 // Optical depth toward the sun. Steps are in absolute metres so billow-scale self-shadowing stays
 // crisp however thick the layer is; the step grows along the ray, then one long cone-tail sample.
 float light_optical_depth(vec3 p, vec3 L, int steps) {
@@ -95,7 +132,7 @@ vec4 upper_layer(vec3 ro, vec3 dir, float cam_alt, float alt, float cov, bool ci
 	float tau = d * thick / max(abs(dir.y), 0.08);
 	float alpha = 1.0 - exp(-tau);
 	float phase = max(dual_lobe(cos_t, cirrus ? 0.7 : 1.0), P.fluff.x);
-	vec3 sun_lum = P.sun_color.rgb * P.sun_dir.w;
+	vec3 sun_lum = sun_at(q, normalize(P.sun_dir.xyz));
 	// Thin layers are mostly single-scattering; ice crystals (cirrus) scatter more forward.
 	// Thicker parts shadow themselves a little; the sheet is far dimmer than a sunlit cumulus top.
 	float self_shadow = cirrus ? 1.0 : mix(1.0, 0.45, saturate(d * 1.6));
@@ -230,7 +267,6 @@ void main() {
 	if (t1 > t0 && t0 >= 0.0 && t0 < P.layer.w) {
 		vec3 L = normalize(P.sun_dir.xyz);
 		float cos_t = dot(dir, L);
-		vec3 sun_lum = P.sun_color.rgb * P.sun_dir.w;
 		int max_steps = P.frame.y;
 		int light_steps = P.frame.z;
 		float jit = ign(vec2(full_px), P.frame.x);
@@ -320,7 +356,7 @@ void main() {
 				} else if (debug == 5) {
 					direct = 0.0; // ambient only
 				}
-				vec3 S_phys = (sun_lum * direct * powder + ambient) * sigma_s;
+				vec3 S_phys = (sun_at(p, L) * direct * powder + ambient) * sigma_s;
 				vec3 S = S_phys;
 				if (P.style1.x > 0.001) {
 					// Stylized: quantize the sun term into bands and map onto artist tints.
