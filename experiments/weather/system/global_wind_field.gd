@@ -22,7 +22,9 @@ signal gpu_ready
 const GRID_RES: int = 256
 const MAX_ZONES: int = 8
 const MAX_SHOCKWAVES: int = 8
-const UBO_FLOAT_COUNT: int = 16 + MAX_ZONES * 8 + MAX_SHOCKWAVES * 8
+const UBO_FLOAT_COUNT: int = 16 + MAX_ZONES * 8 + MAX_SHOCKWAVES * 8 + 4
+## The texture holds the wind this far above the ground (m). As in the shader.
+const SAMPLE_HEIGHT: float = 0.5
 
 @export_group("Global Wind")
 @export var wind_direction: Vector2 = Vector2(0.86, 0.51):
@@ -50,6 +52,10 @@ const UBO_FLOAT_COUNT: int = 16 + MAX_ZONES * 8 + MAX_SHOCKWAVES * 8
 @export_group("Field Domain")
 @export_range(40.0, 320.0, 4.0) var field_extent: float = 160.0
 
+@export_group("Shelter")
+## How much hills and buildings hold back the wind behind them. Needs set_ground().
+@export_range(0.0, 1.0, 0.05) var shelter_strength: float = 1.0
+
 var wind_texture: Texture2DRD = null
 var field_origin_xz: Vector2 = Vector2(-80.0, -80.0)
 var sim_time: float = 0.0
@@ -65,6 +71,14 @@ var _pattern_wavelength: float = 0.0
 # Active shockwaves: Array of Dictionaries {pos, current_radius, max_radius, ring_width, strength, speed}
 var _shockwaves: Array[Dictionary] = []
 
+# Heights of the ground and what stands on it, on the CPU and as a texture. Empty without a map.
+var _ground: PackedFloat32Array = PackedFloat32Array()
+var _ground_cells: Vector2i = Vector2i.ZERO
+var _ground_origin: Vector2 = Vector2.ZERO
+var _ground_scale: Vector2 = Vector2.ONE # texels per metre
+var _ground_texture: ImageTexture = null
+var _ground_dirty: bool = false
+
 # Render-thread Vulkan resources
 var _rd: RenderingDevice = null
 var _shader_rid: RID = RID()
@@ -72,6 +86,7 @@ var _pipeline_rid: RID = RID()
 var _tex_rid: RID = RID()
 var _ubo_rid: RID = RID()
 var _uniform_set_rid: RID = RID()
+var _sampler_rid: RID = RID()
 var _ubo_bytes: PackedByteArray = PackedByteArray()
 
 
@@ -108,13 +123,15 @@ func _exit_tree() -> void:
 	var t_rid: RID = _tex_rid
 	var u_rid: RID = _ubo_rid
 	var us_rid: RID = _uniform_set_rid
+	var sampler_rid: RID = _sampler_rid
 	_shader_rid = RID()
 	_pipeline_rid = RID()
 	_tex_rid = RID()
 	_ubo_rid = RID()
 	_uniform_set_rid = RID()
+	_sampler_rid = RID()
 	is_gpu_ready = false
-	RenderingServer.call_on_render_thread(_free_gpu_resources.bind(s_rid, p_rid, t_rid, u_rid, us_rid))
+	RenderingServer.call_on_render_thread(_free_gpu_resources.bind([us_rid, sampler_rid, u_rid, t_rid, p_rid, s_rid] as Array[RID]))
 
 
 func _ready() -> void:
@@ -133,7 +150,10 @@ func _ready() -> void:
 		push_error("GlobalWindField: SPIR-V error: " + (spirv.compile_error_compute if spirv != null else "null"))
 		return
 
-	RenderingServer.call_on_render_thread(_init_gpu_resources.bind(spirv))
+	if _ground_texture == null:
+		_ground_texture = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RF))
+	_ground_dirty = false
+	RenderingServer.call_on_render_thread(_init_gpu_resources.bind(spirv, _ground_texture.get_rid()))
 
 
 func _process(delta: float) -> void:
@@ -144,8 +164,80 @@ func _process(delta: float) -> void:
 	_advance_pattern(dt)
 	if not is_gpu_ready:
 		return
+	if _ground_dirty:
+		_ground_dirty = false
+		_upload_ground()
 	var ubo_copy: PackedByteArray = _pack_ubo_bytes()
 	RenderingServer.call_on_render_thread(_dispatch_compute.bind(ubo_copy))
+
+
+## Tells the wind about the land: heights (m, world Y) over a rectangle in XZ, one float per texel, and
+## anything tall that should break the wind already in it. Hills and buildings then shelter what is
+## behind them, and zones and shockwaves act on the grass at its real height. A null image removes it.
+func set_ground(heights: Image, origin_xz: Vector2, size_xz: Vector2) -> void:
+	_ground_dirty = true
+	if heights == null or heights.is_empty():
+		_ground = PackedFloat32Array()
+		_ground_cells = Vector2i.ZERO
+		return
+	var image := heights.duplicate() as Image
+	if image.is_compressed():
+		image.decompress()
+	image.clear_mipmaps()
+	image.convert(Image.FORMAT_RF)
+	_ground = image.get_data().to_float32_array()
+	_ground_cells = image.get_size()
+	_ground_origin = origin_xz
+	_ground_scale = Vector2(_ground_cells) / size_xz
+
+
+## Adds a box, such as a house or a wall, to the heights given with set_ground().
+func add_ground_box(box: Transform3D, size: Vector3) -> void:
+	if _ground.is_empty():
+		return
+	var to_box := box.affine_inverse()
+	var corners := AABB(size * -0.5, size)
+	var bounds := box * corners
+	var first := Vector2i(((Vector2(bounds.position.x, bounds.position.z) - _ground_origin) * _ground_scale).floor())
+	var last := Vector2i(((Vector2(bounds.end.x, bounds.end.z) - _ground_origin) * _ground_scale).ceil())
+	for z: int in range(maxi(first.y, 0), mini(last.y, _ground_cells.y)):
+		for x: int in range(maxi(first.x, 0), mini(last.x, _ground_cells.x)):
+			var place := _ground_origin + (Vector2(x, z) + Vector2(0.5, 0.5)) / _ground_scale
+			var inside := to_box * Vector3(place.x, box.origin.y, place.y)
+			if absf(inside.x) <= size.x * 0.5 and absf(inside.z) <= size.z * 0.5:
+				var i := z * _ground_cells.x + x
+				_ground[i] = maxf(_ground[i], bounds.end.y)
+	_ground_dirty = true
+
+
+## The height the wind knows at a place, or ground_height without a map.
+func get_ground_height(xz: Vector2) -> float:
+	if _ground.is_empty():
+		return ground_height
+	var last := _ground_cells - Vector2i.ONE
+	var p := ((xz - _ground_origin) * _ground_scale - Vector2(0.5, 0.5)).clamp(Vector2.ZERO, Vector2(last))
+	var x := int(p.x)
+	var z := int(p.y)
+	var next_x := mini(x + 1, last.x)
+	var row := z * _ground_cells.x
+	var next_row := mini(z + 1, last.y) * _ground_cells.x
+	return lerpf(lerpf(_ground[row + x], _ground[row + next_x], p.x - x),
+			lerpf(_ground[next_row + x], _ground[next_row + next_x], p.x - x), p.y - z)
+
+
+## What is left of the wind at a point, 0..1: the steeper something rises upwind, the calmer it is.
+## Fitted to solid windbreaks: about a third is left at 5 times their height, 60 % at 10, 85 % at 20.
+func get_exposure(world_pos: Vector3) -> float:
+	if _ground.is_empty() or shelter_strength <= 0.0:
+		return 1.0
+	var steepest := 0.0
+	var reach := 1.0
+	var here := Vector2(world_pos.x, world_pos.z)
+	for i: int in 20:
+		steepest = maxf(steepest, (get_ground_height(here - wind_direction * reach) - world_pos.y) / reach)
+		reach *= 1.25
+	var x := steepest * 10.0
+	return 1.0 - shelter_strength * 0.8 * x * x / (x * x + 1.1)
 
 
 ## Triggers a propagating radial wind shockwave (shared across grass, hair, water, future trees).
@@ -220,6 +312,8 @@ func sample_wind(world_pos: Vector3) -> Vector3:
 	var speed := maxf(base_speed + gust * gust_strength + swirl * turb * (0.2 + 0.5 * gust), 0.0)
 	var wind := (wind_direction + across * meander).normalized() * speed + across * (eddy_a * turb * 0.55)
 	wind = (wind * profile.x).limit_length(max_upper_wind).rotated(profile.y)
+
+	wind *= get_exposure(world_pos)
 
 	var result := Vector3(wind.x, 0.0, wind.y)
 	for zone: WindForceZone in _get_active_zones():
@@ -332,7 +426,7 @@ func _pack_ubo_bytes() -> PackedByteArray:
 		field_origin_xz.x, field_origin_xz.y, field_extent, float(GRID_RES),
 		wind_direction.x, wind_direction.y, base_speed, gust_strength,
 		_pattern_offset.x, _pattern_offset.y, _eddy_offset, gust_wavelength,
-		float(zones.size()), float(_shockwaves.size()), turbulence, 0.0,
+		float(zones.size()), float(_shockwaves.size()), turbulence, -1.0 if _ground.is_empty() else shelter_strength,
 	])
 	floats.resize(UBO_FLOAT_COUNT)
 	for i: int in zones.size():
@@ -353,10 +447,15 @@ func _pack_ubo_bytes() -> PackedByteArray:
 		floats[b] = float(shock["ring_width"])
 		floats[b + 1] = float(shock["strength"]) * _shock_fade(shock)
 		floats[b + 2] = _shock_fade(shock)
+	var land := UBO_FLOAT_COUNT - 4
+	floats[land] = _ground_origin.x
+	floats[land + 1] = _ground_origin.y
+	floats[land + 2] = _ground_scale.x
+	floats[land + 3] = _ground_scale.y
 	return floats.to_byte_array()
 
 
-func _init_gpu_resources(spirv: RDShaderSPIRV) -> void:
+func _init_gpu_resources(spirv: RDShaderSPIRV, ground: RID) -> void:
 	_rd = RenderingServer.get_rendering_device()
 	if _rd == null:
 		return
@@ -384,6 +483,17 @@ func _init_gpu_resources(spirv: RDShaderSPIRV) -> void:
 	init_bytes.resize(UBO_FLOAT_COUNT * 4)
 	_ubo_rid = _rd.uniform_buffer_create(init_bytes.size(), init_bytes)
 
+	_sampler_rid = _rd.sampler_create(RDSamplerState.new())
+	_bind_uniforms(ground)
+	call_deferred("_on_gpu_ready", _tex_rid)
+
+
+## Runs on the render thread.
+func _bind_uniforms(ground: RID) -> void:
+	if _rd == null or not _shader_rid.is_valid():
+		return
+	if _uniform_set_rid.is_valid() and _rd.uniform_set_is_valid(_uniform_set_rid):
+		_rd.free_rid(_uniform_set_rid)
 	var u_img := RDUniform.new()
 	u_img.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
 	u_img.binding = 0
@@ -394,8 +504,22 @@ func _init_gpu_resources(spirv: RDShaderSPIRV) -> void:
 	u_ubo.binding = 1
 	u_ubo.add_id(_ubo_rid)
 
-	_uniform_set_rid = _rd.uniform_set_create([u_img, u_ubo], _shader_rid, 0)
-	call_deferred("_on_gpu_ready", _tex_rid)
+	var u_ground := RDUniform.new()
+	u_ground.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	u_ground.binding = 2
+	u_ground.add_id(_sampler_rid)
+	u_ground.add_id(RenderingServer.texture_get_rd_texture(ground))
+
+	_uniform_set_rid = _rd.uniform_set_create([u_img, u_ubo, u_ground], _shader_rid, 0)
+
+
+func _upload_ground() -> void:
+	var image := Image.create_empty(1, 1, false, Image.FORMAT_RF)
+	if not _ground.is_empty():
+		image = Image.create_from_data(_ground_cells.x, _ground_cells.y, false, Image.FORMAT_RF, _ground.to_byte_array())
+	var texture := ImageTexture.create_from_image(image)
+	RenderingServer.call_on_render_thread(_bind_uniforms.bind(texture.get_rid()))
+	_ground_texture = texture # frees the one before, which nothing is bound to any more
 
 
 func _on_gpu_ready(tex_rid: RID) -> void:
@@ -420,17 +544,10 @@ func _dispatch_compute(ubo_bytes: PackedByteArray) -> void:
 	_rd.compute_list_end()
 
 
-func _free_gpu_resources(s_rid: RID, p_rid: RID, t_rid: RID, u_rid: RID, us_rid: RID) -> void:
+func _free_gpu_resources(rids: Array[RID]) -> void:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
 	if rd == null:
 		return
-	if us_rid.is_valid():
-		rd.free_rid(us_rid)
-	if u_rid.is_valid():
-		rd.free_rid(u_rid)
-	if t_rid.is_valid():
-		rd.free_rid(t_rid)
-	if p_rid.is_valid():
-		rd.free_rid(p_rid)
-	if s_rid.is_valid():
-		rd.free_rid(s_rid)
+	for rid: RID in rids:
+		if rid.is_valid():
+			rd.free_rid(rid)

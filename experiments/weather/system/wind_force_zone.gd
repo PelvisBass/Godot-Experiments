@@ -2,7 +2,7 @@
 class_name WindForceZone
 extends Node3D
 ## A local wind: fan, outward blast or whirlwind. GlobalWindField finds it by itself and uses the
-## eight zones nearest to the camera. The GPU field is flat, so there a zone reaches every height.
+## eight zones nearest to the camera. Without GlobalWindField.set_ground() a zone moves grass at every height.
 
 enum ZoneMode {
 	RADIAL_BLAST = 0,     ## Pushes outward from center (fan burst, pressure dome)

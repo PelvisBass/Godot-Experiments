@@ -1,5 +1,5 @@
 # Weather: open issues
 
-- [ ] No shelter: the wind ignores terrain, buildings and trees.
-- [ ] The wind texture has no height, so a zone high above the ground still moves the grass below it.
-- [ ] The demo still draws its own simple rain. `experiments/weather_fx/` has the reusable one.
+- [ ] Trees do not shelter anything. `set_ground()` treats what is in it as solid, so a wood would become a wall.
+- [ ] Wind slows down behind hills but does not speed up over their crests or between houses.
+- [ ] Shelter is worked out in 20 steps upwind, up to 69 m. A thin wall further than about 10 m away can fall between two.

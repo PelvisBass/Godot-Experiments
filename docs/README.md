@@ -61,7 +61,7 @@ the rows cannot be added up. Conditions and more numbers are in the docs of each
 | Clouds | added by the clouds, High | 0.9 to 3.6 ms |
 | Weather effects | added to a village at dusk, storm, Low / Medium / High / Ultra (frame time) | 0.8 / 1.3 / 1.7 / 3.0 ms |
 | Weather effects | the same in a blizzard | 0.4 / 0.7 / 1.3 / 2.8 ms |
-| Weather demo | clouds, grass, trees and rain in a storm | 5.4 ms |
+| Weather demo | clouds, grass, trees and rain in a storm | 5.7 ms |
 | Glass and rain | added by three wet windows and the rain on them (frame time) | 0.6 to 1.0 ms |
 
 The active ragdoll runs on the CPU: about 0.1 ms per character and physics tick, at 120 ticks per second.

@@ -64,6 +64,23 @@ Gust fronts travel at `gust_speed`, smaller eddies at about half of it. Their po
 frame by frame, so a change of speed, direction or wavelength bends the pattern and never makes it
 jump. `sample_wind()` repeats the shader's function on the CPU with the same integer noise.
 
+### Shelter
+
+`set_ground(heights, origin_xz, size_xz)` gives the wind a height map (one float per texel, in metres), and
+`add_ground_box()` adds houses and walls to it. For every texel and every `sample_wind()` call, 20 steps upwind look for
+whatever rises most steeply above the point, as in Winstral and others' upwind-slope index for snow drift. The
+steeper it is, the less wind is left. The curve is fitted to solid windbreaks: about a third of the wind at 5 times
+their height behind them, 60 % at 10 and 85 % at 20. The same map lets zones and shockwaves fade with height on the
+grass, as they always did in `sample_wind()`.
+
+```gdscript
+wind.set_ground(height_image, Vector2(-260, -260), Vector2(520, 520))
+wind.add_ground_box(house.global_transform, Vector3(9, 6, 6))
+```
+
+This is a rule, not a flow simulation: air does not speed up over a crest or between houses, and does not curl
+behind them. Without a height map everything is as before.
+
 ### Local wind
 
 `WindForceZone` is a fan, an outward blast or a whirlwind. `trigger_shockwave(position, radius)`
@@ -98,15 +115,16 @@ Execution order: `WeatherSystem` −130, `GlobalWindField` −120, consumers aft
 ## Known limitations
 
 - The GPU wind texture covers 160 m around the camera; beyond it, consumers use `get_mean_wind`.
-- The texture is flat: zones and shockwaves act on grass at any height. `sample_wind` does fade them with height.
-- Terrain, buildings and trees do not shelter anything from the wind.
+- Without `set_ground()` nothing gives shelter, and zones and shockwaves act on grass at any height.
+- Trees give no shelter, and wind does not speed up over crests.
 - Water wind stress is one uniform vector per domain, not a spatial field.
 - Hair samples wind once per groom (at its root), not per strand.
 
 ## Demo
 
-`demo/weather_demo.tscn`: `F1`–`F7`, `8`, `9` and `0` weather, `X` shockwave, `V` whirlwind, `1`–`3` views, right
-mouse and WASD fly, `H` panel. The windsock follows `sample_wind()`, the grass next to it the texture.
+`demo/weather_demo.tscn`: `F1`–`F7`, `8`, `9` and `0` weather, `X` shockwave, `V` whirlwind, `1`–`4` views, right
+mouse and WASD fly, `H` panel. The windsocks follow `sample_wind()`, the grass next to them the texture. One stands in the
+lee of a barn. Rain and snow come from `experiments/weather_fx/`.
 
 ## Measured
 
@@ -115,7 +133,9 @@ RTX 5070, Ryzen 5 9600X, Godot 4.8 stable, December 2026.
 | What | Result |
 | :--- | ---: |
 | `sample_wind` against the texture, 2704 points with three zones, a shockwave and turbulence 2 | mean 0.002, worst 0.017 m/s |
+| The same over hills and a barn, with a whirlwind and a blast at 1, 8 and 30 m, 2333 points | mean 0.006, worst 0.018 m/s |
 | Largest change in one frame at 60 fps, steady wind | 0.038 m/s |
 | Same while speed, heading and wavelength all change | 0.031 m/s |
 | `sample_wind`, three zones in the scene | 13 µs |
-| Demo in a storm, 1920x1080, uncapped | 5.4 ms GPU |
+| `sample_wind` with a height map | 16 to 17 µs |
+| Demo in a storm, 1920x1080, uncapped | 5.7 ms GPU |
