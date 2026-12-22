@@ -19,13 +19,16 @@ no autoloads, no fixed paths. Trees have their own page: [octahedral_impostors.m
 ## How the grass works
 
 **Blades.** Each is an opaque strip of 3 to 11 vertices on a Bezier curve. No alpha test, so shadows, SSAO and depth
-rejection work as for any mesh. A blade finds its position, height and direction from its instance number and its
-tile's position. Nothing is uploaded per frame. The approach follows "Procedural Grass in Ghost of Tsushima"
+rejection work as for any mesh. A blade finds its position, height and direction from its number in the tile and the
+tile's position. 64 blades share one instance, since GPUs are slow at instances of a few vertices. Nothing is uploaded per frame. The approach follows "Procedural Grass in Ghost of Tsushima"
 (Wohllaib, GDC 2021).
 
 **Rings.** Near the camera there are 196 blades per square metre, 2 cm wide; the next rings have 49, 13 and 4. A ring
 thins out to the next one's density before it ends, and its blades widen by the square root of what was lost. All of
 that follows from one short table in `_get_tier_configs()`.
+
+**Shadows.** The two nearest rings cast shadows through separate shadow-only tiles. Those hold the same blades with 5
+and 3 vertices, where the visible ones have 11 and 7.
 
 **Tufts.** Blades belong to Voronoi cells that share height, tint and direction and pull inwards. Blades on a cell's
 border stay put, otherwise bare lines open between tufts.
@@ -72,12 +75,14 @@ Wind comes from the first node in the `wind_provider` group, see [weather](../we
 
 ## Measured
 
-RTX 5070, Ryzen 5 9600X, Godot 4.8 stable, 1920x1080, uncapped, December 2026. Whole scene; without grass it is
-1.12 ms.
+RTX 5070, Ryzen 5 9600X, Godot 4.8 stable, 1920x1080, uncapped, December 2026. Whole scene, first view;
+without grass it is 1.01 ms. *Before* is one instance per blade, with full blades in the shadow map.
 
-| Quality | GPU |
-| :--- | ---: |
-| Low | 1.61 ms |
-| Medium | 2.12 ms |
-| High (default) | 3.26 ms |
-| Ultra | 3.68 ms |
+| Quality | GPU | Before |
+| :--- | ---: | ---: |
+| Low | 1.41 ms | 1.45 ms |
+| Medium | 1.81 ms | 1.98 ms |
+| High (default) | 2.39 ms | 2.93 ms |
+| Ultra | 2.93 ms | 3.66 ms |
+
+Down in the grass, casting shadows costs 0.64 ms at Ultra and 0.45 ms at High; before, 1.57 and 1.05 ms.

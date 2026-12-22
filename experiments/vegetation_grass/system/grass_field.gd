@@ -51,6 +51,11 @@ var debug_shadow_view: bool = false:
 		density_multiplier = v
 		_push_shared_uniforms()
 
+## Blades are drawn in bundles: GPUs are slow at instances of only a few vertices.
+const BLADES_PER_INSTANCE: int = 64
+## Segments of the blades in the shadow map, for the rings that cast shadows. The visible ones have 5 and 3.
+const SHADOW_SEGMENTS: Array[int] = [2, 1]
+
 var terrain_map: VegetationTerrainMap = null
 var wind_field: Node = null ## soft-bound "wind_provider" (see find_wind_provider)
 var interaction_field: Node = null
@@ -274,12 +279,13 @@ func _rebuild_tiers() -> void:
 		var tile_size: float = float(cfg["tile_size"])
 		var grid_dim: int = int(cfg["grid_dim"])
 		var span: int = int(cfg["span"])
-		var instance_count: int = grid_dim * grid_dim
+		var instance_count: int = ceili(float(grid_dim * grid_dim) / float(BLADES_PER_INSTANCE))
 
 		var blade_mesh: ArrayMesh = _create_blade_mesh(segments)
 		var mat := ShaderMaterial.new()
 		mat.shader = _blade_shader
 		mat.set_shader_parameter("tile_grid_dim", grid_dim)
+		mat.set_shader_parameter("blades_per_instance", BLADES_PER_INSTANCE)
 		mat.set_shader_parameter("tile_size", tile_size)
 		mat.set_shader_parameter("lod_min_dist", float(cfg["min_dist"]))
 		mat.set_shader_parameter("lod_max_dist", float(cfg["max_dist"]))
@@ -293,10 +299,6 @@ func _rebuild_tiers() -> void:
 		mat.set_shader_parameter("density_scale", density_multiplier)
 		mat.set_shader_parameter("debug_shadow_view", 1.0 if debug_shadow_view else 0.0)
 
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = blade_mesh
-		mm.instance_count = instance_count
 		var buf := PackedFloat32Array()
 		buf.resize(instance_count * 12)
 		for i: int in range(instance_count):
@@ -304,21 +306,26 @@ func _rebuild_tiers() -> void:
 			buf[o + 0] = 1.0
 			buf[o + 5] = 1.0
 			buf[o + 10] = 1.0
-		mm.buffer = buf
+		var mm: MultiMesh = _create_multimesh(blade_mesh, buf)
 
 		var tile_nodes: Array[MultiMeshInstance3D] = []
 		var total_tiles: int = span * span
-		var shadow_mode: GeometryInstance3D.ShadowCastingSetting = _get_shadow_mode_for_tier(t_idx)
 		for k: int in range(total_tiles):
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = "GrassTier%d_Tile%d" % [t_idx, k]
 			mmi.multimesh = mm
 			mmi.material_override = mat
 			mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-			mmi.cast_shadow = shadow_mode
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.custom_aabb = AABB(Vector3(-0.5, -10.0, -0.5), Vector3(tile_size + 1.0, 25.0, tile_size + 1.0))
 			add_child(mmi)
 			tile_nodes.append(mmi)
+
+		# The same blades with fewer vertices, seen by the shadow maps only. ArrayMesh.shadow_mesh would not do:
+		# the depth prepass uses it too, and the visible blades would then miss their own depth.
+		var shadow_mm: MultiMesh = null
+		if t_idx < SHADOW_SEGMENTS.size():
+			shadow_mm = _create_multimesh(_create_blade_mesh(SHADOW_SEGMENTS[t_idx]), buf)
 
 		_tiers.append({
 			"tier_index": t_idx,
@@ -332,27 +339,51 @@ func _rebuild_tiers() -> void:
 			"material": mat,
 			"multimesh": mm,
 			"tiles": tile_nodes,
+			"shadow_multimesh": shadow_mm,
+			"shadow_tiles": [] as Array[MultiMeshInstance3D],
 			"last_center_tile": Vector2i(999999, 999999),
 		})
+	_update_shadow_modes()
 
 
-func _get_shadow_mode_for_tier(t_idx: int) -> GeometryInstance3D.ShadowCastingSetting:
-	# DOUBLE_SIDED prevents backface-culling thin single-sheet blades in the shadow map!
-	if t_idx == 0 and cast_shadows_near_tier:
-		return GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-	if t_idx == 1 and cast_shadows_mid_tier and quality_tier >= QualityTier.HIGH:
-		return GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-	return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func _create_multimesh(mesh: Mesh, transforms: PackedFloat32Array) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	@warning_ignore("integer_division")
+	mm.instance_count = transforms.size() / 12
+	mm.buffer = transforms
+	return mm
 
 
+func _tier_casts_shadows(t_idx: int) -> bool:
+	return (t_idx == 0 and cast_shadows_near_tier) \
+			or (t_idx == 1 and cast_shadows_mid_tier and quality_tier >= QualityTier.HIGH)
+
+
+## Adds or removes the shadow-only tiles. Each is a child of its visible tile, so it moves and hides with it.
 func _update_shadow_modes() -> void:
 	for t_idx: int in range(_tiers.size()):
-		var mode: GeometryInstance3D.ShadowCastingSetting = _get_shadow_mode_for_tier(t_idx)
-		var tiles: Array = _tiers[t_idx]["tiles"]
-		for mmi_var in tiles:
-			var mmi: MultiMeshInstance3D = mmi_var as MultiMeshInstance3D
-			if is_instance_valid(mmi):
-				mmi.cast_shadow = mode
+		var tier: Dictionary = _tiers[t_idx]
+		var shadow_tiles: Array[MultiMeshInstance3D] = tier["shadow_tiles"]
+		if _tier_casts_shadows(t_idx) == not shadow_tiles.is_empty():
+			continue
+		if not shadow_tiles.is_empty():
+			for caster: MultiMeshInstance3D in shadow_tiles:
+				if is_instance_valid(caster):
+					caster.queue_free()
+			shadow_tiles.clear()
+			continue
+		var tiles: Array[MultiMeshInstance3D] = tier["tiles"]
+		for tile: MultiMeshInstance3D in tiles:
+			var caster := MultiMeshInstance3D.new()
+			caster.multimesh = tier["shadow_multimesh"] as MultiMesh
+			caster.material_override = tier["material"] as ShaderMaterial
+			caster.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			caster.custom_aabb = tile.custom_aabb
+			tile.add_child(caster)
+			shadow_tiles.append(caster)
 
 
 func _push_shared_uniforms() -> void:
@@ -390,6 +421,7 @@ func _snap_tiles_to_camera(cam_pos: Vector3, cam_fwd: Vector3) -> void:
 			tier["last_center_tile"] = center_tile
 
 		var tiles: Array = tier["tiles"]
+		var shadow_tiles: Array[MultiMeshInstance3D] = tier["shadow_tiles"]
 		var idx: int = 0
 		var half_diag: float = tile_size * 0.72
 		for dz: int in range(-half_span, half_span + 1):
@@ -434,6 +466,8 @@ func _snap_tiles_to_camera(cam_pos: Vector3, cam_fwd: Vector3) -> void:
 							Vector3(-0.6, y_bounds.x - 0.5, -0.6),
 							Vector3(tile_size + 1.2, (y_bounds.y - y_bounds.x) + h_margin + 1.0, tile_size + 1.2)
 						)
+						if not shadow_tiles.is_empty():
+							shadow_tiles[idx - 1].custom_aabb = mmi.custom_aabb
 
 	_total_active_tiles = active_tiles
 	_estimated_total_blades = pool_blades
@@ -481,55 +515,33 @@ func _push_per_frame_uniforms(cam_pos: Vector3) -> void:
 			mat.set_shader_parameter("interaction_enabled", 0.0)
 
 
-## Builds a blade strip with segments * 2 + 1 vertices.
-## Vertex encoding: x = side (-1, +1, or 0 at tip), y = normalized t in [0, 1].
+## A bundle of blade strips with segments * 2 + 1 vertices each.
+## x = side (-1, +1, or 0 at the tip), y = 0..1 along the blade, z = number of the blade in the bundle.
 static func _create_blade_mesh(segments: int) -> ArrayMesh:
 	var segs: int = maxi(segments, 1)
 	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
+	for blade: int in range(BLADES_PER_INSTANCE):
+		var first: int = verts.size()
+		var z: float = float(blade)
+		for s: int in range(segs):
+			var t: float = float(s) / float(segs)
+			verts.append(Vector3(-1.0, t, z))
+			verts.append(Vector3(1.0, t, z))
+		verts.append(Vector3(0.0, 1.0, z))
+		for s: int in range(segs - 1):
+			var i: int = first + s * 2
+			indices.append_array([i, i + 1, i + 2, i + 1, i + 3, i + 2])
+		var last: int = first + (segs - 1) * 2
+		indices.append_array([last, last + 1, last + 2])
 
-	for s: int in range(segs):
-		var t: float = float(s) / float(segs)
-		verts.append(Vector3(-1.0, t, 0.0))
-		normals.append(Vector3(0.0, 0.0, 1.0))
-		uvs.append(Vector2(0.0, t))
-
-		verts.append(Vector3(1.0, t, 0.0))
-		normals.append(Vector3(0.0, 0.0, 1.0))
-		uvs.append(Vector2(1.0, t))
-
-	# Pointed tip vertex
-	var tip_idx: int = verts.size()
-	verts.append(Vector3(0.0, 1.0, 0.0))
-	normals.append(Vector3(0.0, 0.0, 1.0))
-	uvs.append(Vector2(0.5, 1.0))
-
-	for s: int in range(segs - 1):
-		var i0: int = s * 2
-		var i1: int = i0 + 1
-		var i2: int = i0 + 2
-		var i3: int = i0 + 3
-		indices.append(i0)
-		indices.append(i1)
-		indices.append(i2)
-		indices.append(i1)
-		indices.append(i3)
-		indices.append(i2)
-
-	# Top cap triangle connecting final pair to tip vertex
-	var last_l: int = (segs - 1) * 2
-	var last_r: int = last_l + 1
-	indices.append(last_l)
-	indices.append(last_r)
-	indices.append(tip_idx)
-
+	var normals := PackedVector3Array()
+	normals.resize(verts.size())
+	normals.fill(Vector3.BACK)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 
 	var mesh := ArrayMesh.new()

@@ -56,7 +56,7 @@ the rows cannot be added up. Conditions and more numbers are in the docs of each
 | Strand hair | 15 / 32 / 50 heads, camera further back each time | 9.1 / 5.8 / 4.1 ms |
 | Fluid water | lab tank / waterfall / coastal cove | 0.52 / 0.66 / 1.18 ms |
 | Bottle liquid | six bottles, only the bottles | 0.47 ms |
-| Grass | whole demo, Low to Ultra | 1.6 to 3.7 ms (1.1 without grass) |
+| Grass | whole demo, Low to Ultra | 1.4 to 2.9 ms (1.0 without grass) |
 | Impostor forest | whole demo, three views | 3.0 to 4.7 ms |
 | Clouds | added by the clouds, High | 0.9 to 3.6 ms |
 | Weather effects | added to a village at dusk, storm, Low / Medium / High / Ultra (frame time) | 0.8 / 1.3 / 1.7 / 3.0 ms |

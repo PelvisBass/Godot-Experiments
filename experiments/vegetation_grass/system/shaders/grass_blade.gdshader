@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
 // Grass blades as opaque tapered strips on a cubic Bezier spine.
-// Each instance finds its place from INSTANCE_ID and the tile position, so nothing is uploaded per frame.
+// Each blade finds its place from its number in the tile and the tile position, so nothing is uploaded per frame.
 // Blades group into tufts (Voronoi cells), thin out with distance while the rest widen, bend with the wind
 // field and lie down in the interaction field.
 
@@ -10,6 +10,7 @@ render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
 // --- Tile & Continuous LOD parameters (per tier material) ---
 uniform int tile_grid_dim = 60;
+uniform int blades_per_instance = 1; // VERTEX.z numbers the blades of one instance
 uniform float tile_size = 10.0;
 uniform float lod_min_dist = 0.0;
 uniform float lod_max_dist = 28.0;
@@ -172,8 +173,9 @@ void vertex() {
 	v_blade_side = side;
 
 	int grid_dim = max(tile_grid_dim, 1);
-	int gx = INSTANCE_ID % grid_dim;
-	int gz = INSTANCE_ID / grid_dim;
+	int blade = INSTANCE_ID * blades_per_instance + int(VERTEX.z + 0.5);
+	int gx = blade % grid_dim;
+	int gz = blade / grid_dim;
 
 	vec2 tile_origin = MODEL_MATRIX[3].xz;
 	float cell_size = tile_size / float(grid_dim);
@@ -189,7 +191,7 @@ void vertex() {
 	float cam_dist = length(blade_xz - camera_world_pos.xz);
 
 	// Thin out inside the ring until the density matches the next one
-	float lod_fade = 1.0;
+	float lod_fade = gz < grid_dim ? 1.0 : 0.0; // the last instance can hold more blades than the tile needs
 	if (lod_thin_keep_ratio < 0.999 && rnd.z > lod_thin_keep_ratio) {
 		float drop_frac = (rnd.z - lod_thin_keep_ratio) / max(1.0 - lod_thin_keep_ratio, 0.01);
 		float drop_dist = mix(lod_thin_start, lod_thin_end, drop_frac);

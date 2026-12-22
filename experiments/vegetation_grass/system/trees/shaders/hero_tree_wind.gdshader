@@ -114,7 +114,10 @@ void fragment() {
 	}
 
 	// Same normal as in the impostor bake: towards the viewer, leaves bent outwards from the crown
-	vec3 n_world = normalize(FRONT_FACING ? v_world_nrm : -v_world_nrm);
+	// FRONT_FACING is the wrong way round in reflection probes, so take the side from the geometry.
+	vec3 face = cross(dFdx(VERTEX), dFdy(VERTEX));
+	face *= sign(dot(face, VIEW));
+	vec3 n_world = normalize(dot(mat3(VIEW_MATRIX) * v_world_nrm, face) < 0.0 ? -v_world_nrm : v_world_nrm);
 	n_world = normalize(mix(n_world, normalize(v_from_crown), is_leaf_surface * 0.42));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 
