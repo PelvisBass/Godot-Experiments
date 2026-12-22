@@ -20,16 +20,31 @@ extends Node3D
 		if stopper_mesh_instance != null:
 			stopper_mesh_instance.visible = value
 
+@export_group("Light Through The Bottle")
+## Tinted, focused light on the surfaces behind the bottle. 0 switches it off and leaves a grey shadow.
+@export_range(0.0, 2.0, 0.05) var light_pool_strength: float = 1.0
+## The light that shines through. Left empty, the first shadow-casting DirectionalLight3D of the scene.
+@export var light_source: DirectionalLight3D = null
+## Indirect light on the surfaces around the bottle, as a fraction of the direct light.
+@export_range(0.05, 2.0, 0.05) var ambient_ratio: float = 0.3
+## How far behind the bottle the light is drawn (m, before scaling).
+@export_range(0.1, 2.0, 0.05) var light_pool_reach: float = 0.6
+
 const GRAVITY: float = 9.81
 const SUBSTEPS: int = 4
 ## Smoothing (s) of the measured acceleration; hides the stair-steps of hand- or script-moved bottles.
 const ACCEL_SMOOTHING: float = 0.025
 const MAX_TILT: float = 1.3
+const GLASS_SHADOW: float = 0.28
+## With coloured light added on top, the shadow map only has to hold back the light the liquid bends away.
+const POOLED_SHADOW: float = 0.88
 
 var hull_mesh_instance: MeshInstance3D = null
 var stopper_mesh_instance: MeshInstance3D = null
 var shadow_mesh_instance: MeshInstance3D = null
+var light_pool_instance: MeshInstance3D = null
 var hull_material: ShaderMaterial = null
+var light_pool_material: ShaderMaterial = null
 var shadow_material: ShaderMaterial = null
 
 ## Horizontal slope of the liquid surface in world space (normal is (x, 1, y) normalised).
@@ -56,6 +71,8 @@ var _since_moved: float = 0.0
 var _solved_normal: Vector3 = Vector3.ZERO
 var _solved_fill: float = -1.0
 var _plane_offset: float = 0.0
+var _pooled: bool = false
+var _next_light_search: float = 0.0
 
 
 func _ready() -> void:
@@ -80,16 +97,24 @@ func rebuild_bottle(shape: BottleMeshGenerator.BottleShape) -> void:
 		shadow_mesh_instance = _add_mesh("ShadowCaster", shadow_material)
 		shadow_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		stopper_mesh_instance = _add_mesh("Stopper", null)
+		light_pool_material = ShaderMaterial.new()
+		light_pool_material.shader = _load_shader("bottle_light_pool.gdshader")
+		light_pool_material.render_priority = -1
+		light_pool_instance = _add_mesh("LightPool", light_pool_material)
+		light_pool_instance.mesh = BoxMesh.new()
+		light_pool_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		light_pool_instance.top_level = true
 	hull_mesh_instance.mesh = _geometry.hull_mesh
 	shadow_mesh_instance.mesh = _geometry.shadow_mesh
 	stopper_mesh_instance.mesh = _geometry.stopper_mesh
 	stopper_mesh_instance.material_override = _make_stopper_material(_geometry.stopper_style)
 	stopper_mesh_instance.visible = has_stopper
 
-	hull_material.set_shader_parameter("shape_sdf", _geometry.sdf_texture)
-	hull_material.set_shader_parameter("shape_rect", _geometry.sdf_rect)
+	for material: ShaderMaterial in [hull_material, light_pool_material]:
+		material.set_shader_parameter("shape_sdf", _geometry.sdf_texture)
+		material.set_shader_parameter("shape_rect", _geometry.sdf_rect)
+		material.set_shader_parameter("shape_y_range", Vector2(_geometry.hull_min_y, _geometry.hull_max_y))
 	hull_material.set_shader_parameter("shape_texel", _geometry.sdf_texel)
-	hull_material.set_shader_parameter("shape_y_range", Vector2(_geometry.hull_min_y, _geometry.hull_max_y))
 	hull_material.set_shader_parameter("max_radius", _geometry.max_radius)
 	apply_profile(profile)
 
@@ -101,21 +126,31 @@ func apply_profile(new_profile: BottleLiquidProfile) -> void:
 	if hull_material == null:
 		return
 	var m: ShaderMaterial = hull_material
-	m.set_shader_parameter("liquid_extinction", _extinction(profile.transmission_color, profile.transmission_depth))
-	m.set_shader_parameter("liquid_ior", profile.ior)
-	m.set_shader_parameter("turbidity", profile.turbidity)
+	for material: ShaderMaterial in [hull_material, light_pool_material]:
+		material.set_shader_parameter("liquid_extinction", _extinction(profile.transmission_color, profile.transmission_depth))
+		material.set_shader_parameter("liquid_ior", profile.ior)
+		material.set_shader_parameter("turbidity", profile.turbidity)
+		material.set_shader_parameter("glass_extinction", _extinction(profile.glass_color, 0.01))
 	m.set_shader_parameter("scatter_color", profile.scatter_color)
 	m.set_shader_parameter("emission_color", profile.emission_color)
 	m.set_shader_parameter("emission_strength", profile.emission_strength)
-	m.set_shader_parameter("glass_extinction", _extinction(profile.glass_color, 0.01))
 	m.set_shader_parameter("glass_ior", profile.glass_ior)
 	m.set_shader_parameter("condensation", profile.condensation)
 	m.set_shader_parameter("meniscus_height", profile.meniscus_height)
 	m.set_shader_parameter("foam_color", profile.foam_color)
 	m.set_shader_parameter("bubble_rise_speed", profile.bubble_rise_speed)
 	m.set_shader_parameter("bubble_scale", profile.bubble_scale)
-	shadow_material.set_shader_parameter("liquid_opacity",
-		clampf(1.0 - 0.75 * _luminance_after(profile, _geometry.cavity_max_radius * 1.6), 0.3, 0.95))
+	shadow_material.set_shader_parameter("glass_opacity", GLASS_SHADOW)
+	light_pool_material.set_shader_parameter("glass_opacity", GLASS_SHADOW)
+	light_pool_material.set_shader_parameter("liquid_opacity", POOLED_SHADOW)
+	_pooled = false
+	_update_shadow_opacity()
+
+
+## The shadow alone stands for all light that gets through, unless the light pool adds it in colour.
+func _update_shadow_opacity() -> void:
+	var opacity: float = clampf(1.0 - 0.75 * _luminance_after(profile, _geometry.cavity_max_radius * 1.6), 0.3, 0.95)
+	shadow_material.set_shader_parameter("liquid_opacity", POOLED_SHADOW if _pooled else opacity)
 
 
 func set_fill_ratio(value: float) -> void:
@@ -255,6 +290,56 @@ func _process(delta: float) -> void:
 	m.set_shader_parameter("agitation", agitation)
 	m.set_shader_parameter("stopper_y", _geometry.cavity_max_y if has_stopper else 10.0)
 	shadow_material.set_shader_parameter("surface_plane", Vector4(normal.x, normal.y, normal.z, _plane_offset))
+	light_pool_material.set_shader_parameter("surface_plane", Vector4(normal.x, normal.y, normal.z, _plane_offset))
+	_update_light_pool()
+
+
+## Fits the box of the light pool around the bottle's shadow.
+func _update_light_pool() -> void:
+	if light_source == null or not is_instance_valid(light_source):
+		light_source = _find_light()
+	var lit: bool = light_pool_strength > 0.0 and light_source != null and light_source.is_visible_in_tree()
+	if lit != _pooled:
+		_pooled = lit
+		_update_shadow_opacity()
+	light_pool_instance.visible = lit
+	if not lit:
+		return
+	var scale_factor: float = global_basis.x.length()
+	var axis: Vector3 = global_basis.y.normalized()
+	var to_light: Vector3 = light_source.global_basis.z.normalized()
+	var across: Vector3 = axis.cross(to_light)
+	across = across.normalized() if across.length() > 0.01 else global_basis.x.normalized()
+	var box := Basis(across, to_light.cross(across), to_light)
+	var half_height: float = (_geometry.hull_max_y - _geometry.hull_min_y) * 0.5
+	var half := Vector3.ZERO
+	for i: int in range(3):
+		var along: float = absf(axis.dot(box[i]))
+		half[i] = half_height * along + _geometry.max_radius * sqrt(maxf(1.0 - along * along, 0.0))
+	var middle: Vector3 = global_transform * Vector3(0.0, (_geometry.hull_max_y + _geometry.hull_min_y) * 0.5, 0.0)
+	var length: float = half.z + light_pool_reach
+	# Light bent outwards lands a little beside the shadow.
+	var size := Vector3((half.x + 0.03) * 2.0, half.y * 2.0, length) * scale_factor
+	light_pool_instance.global_transform = Transform3D(box * Basis.from_scale(size), middle - to_light * length * 0.5 * scale_factor)
+	var m: ShaderMaterial = light_pool_material
+	m.set_shader_parameter("world_to_bottle", global_transform.affine_inverse())
+	m.set_shader_parameter("to_light", (global_basis.orthonormalized().inverse() * to_light).normalized())
+	m.set_shader_parameter("unit", scale_factor)
+	m.set_shader_parameter("strength", light_pool_strength)
+	m.set_shader_parameter("ambient_ratio", ambient_ratio)
+	m.set_shader_parameter("reach", light_pool_reach)
+
+
+func _find_light() -> DirectionalLight3D:
+	# Searching the whole scene is slow, so a scene without a light is only searched once a second.
+	if _time < _next_light_search:
+		return null
+	_next_light_search = _time + 1.0
+	for node: Node in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+		var light := node as DirectionalLight3D
+		if light.shadow_enabled and light.is_visible_in_tree():
+			return light
+	return null
 
 
 # --- Volume solver -------------------------------------------------------------------------------

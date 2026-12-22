@@ -35,6 +35,7 @@ class BottleGeometry extends RefCounted:
 	## xy = (radius, height) of the texture's origin, zw = 1 / its size in metres.
 	var sdf_rect: Vector4
 	var sdf_texel: float = SDF_TEXEL
+	var sdf_fingerprint: int = 0
 	var hull_min_y: float
 	var hull_max_y: float
 	var max_radius: float
@@ -173,7 +174,7 @@ static func _build(shape: BottleShape, radial_segments: int) -> BottleGeometry:
 	g.cavity_min_y = floor_y
 	g.cavity_max_y = stopper_y
 	_build_slabs(g, cavity_side, floor_y, floor_r, punt)
-	_bake_sdf(g, _simplify(hull), _simplify(cavity))
+	_bake_sdf(g, shape, _simplify(hull), _simplify(cavity))
 	g.hull_mesh = _build_lathe_mesh(_simplify(hull, 3e-5), radial_segments)
 	g.stopper_mesh = _build_lathe_mesh(stopper, 40)
 	# Pulled in so it never shadows the lit side of the bottle it belongs to.
@@ -232,10 +233,57 @@ static func _simplify(line: PackedVector2Array, tolerance: float = 5e-6) -> Pack
 	return out
 
 
-static func _bake_sdf(g: BottleGeometry, hull: PackedVector2Array, cavity: PackedVector2Array) -> void:
+## Folder of the distance fields that ship with the module. See save_baked_shapes().
+static func _baked_path(shape: BottleShape) -> String:
+	var script: Script = BottleMeshGenerator as Script
+	var file: String = str(BottleShape.find_key(shape)).to_lower() + "_sdf.res"
+	return script.resource_path.get_base_dir().path_join("baked").path_join(file)
+
+
+## Changes whenever the outline or the texture layout does, so a stale file is never used.
+static func _fingerprint(hull: PackedVector2Array, cavity: PackedVector2Array) -> int:
+	var values := PackedInt32Array([roundi(SDF_TEXEL * 1e7), roundi(SDF_PAD * 1e7), hull.size(), cavity.size()])
+	for line: PackedVector2Array in [hull, cavity]:
+		for p: Vector2 in line:
+			values.append(roundi(p.x * 1e5))
+			values.append(roundi(p.y * 1e5))
+	return hash(values)
+
+
+## Writes the distance field of every shape next to this script. Run it again after changing an outline;
+## until then the changed shape is baked when it is first used.
+static func save_baked_shapes() -> Error:
+	for shape: BottleShape in BottleShape.values():
+		var path: String = _baked_path(shape)
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+		var image: Image = generate(shape).sdf_texture.get_image()
+		image.set_meta("fingerprint", generate(shape).sdf_fingerprint)
+		var error: Error = ResourceSaver.save(image, path, ResourceSaver.FLAG_COMPRESS)
+		if error != OK:
+			return error
+	return OK
+
+
+static func _load_baked(shape: BottleShape, fingerprint: int, width: int, height: int) -> Image:
+	var path: String = _baked_path(shape)
+	if not ResourceLoader.exists(path):
+		return null
+	var image := load(path) as Image
+	if image == null or int(image.get_meta("fingerprint", 0)) != fingerprint or image.get_size() != Vector2i(width, height):
+		return null
+	return image
+
+
+static func _bake_sdf(g: BottleGeometry, shape: BottleShape, hull: PackedVector2Array, cavity: PackedVector2Array) -> void:
 	var width: int = ceili((g.max_radius + SDF_PAD) / SDF_TEXEL)
 	var height: int = ceili((g.hull_max_y - g.hull_min_y + 2.0 * SDF_PAD) / SDF_TEXEL)
 	var origin := Vector2(0.0, g.hull_min_y - SDF_PAD)
+	g.sdf_rect = Vector4(origin.x, origin.y, 1.0 / (float(width) * SDF_TEXEL), 1.0 / (float(height) * SDF_TEXEL))
+	g.sdf_fingerprint = _fingerprint(hull, cavity)
+	var baked: Image = _load_baked(shape, g.sdf_fingerprint, width, height)
+	if baked != null:
+		g.sdf_texture = ImageTexture.create_from_image(baked)
+		return
 	# Rows are independent, so they run on the worker pool, each writing its own array.
 	var rows: Array[PackedFloat32Array] = []
 	rows.resize(height)
@@ -247,7 +295,6 @@ static func _bake_sdf(g: BottleGeometry, hull: PackedVector2Array, cavity: Packe
 		data.append_array(row)
 	var image: Image = Image.create_from_data(width, height, false, Image.FORMAT_RGF, data.to_byte_array())
 	g.sdf_texture = ImageTexture.create_from_image(image)
-	g.sdf_rect = Vector4(origin.x, origin.y, 1.0 / (float(width) * SDF_TEXEL), 1.0 / (float(height) * SDF_TEXEL))
 
 
 static func _bake_row(iy: int, width: int, origin: Vector2, hull: PackedVector2Array, cavity: PackedVector2Array) -> PackedFloat32Array:

@@ -14,6 +14,7 @@ BottleLiquidController (Node3D)
  ├─ simulation, fixed step     slosh mode, agitation, foam head, spin, ripples
  ├─ Hull          bottle_trace.gdshader    the glass hull; everything inside it is ray traced
  ├─ ShadowCaster  bottle_shadow.gdshader   dithered shadow, denser where there is liquid
+ ├─ LightPool     bottle_light_pool.gdshader   coloured, focused light on the surfaces behind the bottle
  └─ Stopper       cork, crown cap or bar top (ordinary opaque mesh)
 ```
 
@@ -33,6 +34,13 @@ slower than a full one. Viscosity sets the damping. The plane height is then sol
 **Foam and bubbles.** Foam is an opaque layer on the surface that grows when shaken and drains. Bubbles are
 rising spheres tested along the ray, with the bright ring that total reflection gives them.
 
+**Light through the bottle.** A round bottle of liquid is a lens. For every surface point in a box around the
+shadow, the shader refracts 28 parallel rays through a cylinder of the cavity's radius at that height, tints each by
+the distance it travels in the liquid, and adds up the ones that land there. That gives the coloured pool with the
+bright line down its middle, and it follows tilt, fill level and liquid. The shadow map still does the darkening. The
+pool uses the scene's first shadow-casting `DirectionalLight3D`, or `light_source` if set; `ambient_ratio` tells it
+how bright the shadow already is, and `light_pool_strength = 0` returns to the plain grey shadow.
+
 ## What is real and what is not
 
 | Part | Status |
@@ -41,7 +49,7 @@ rising spheres tested along the ray, with the bright ring that total reflection 
 | Volume | Conserved at every angle; worst error measured 0.7% of the bottle |
 | Slosh | First mode only: the surface tilts and ripples but never breaks, splashes or pours |
 | Foam, bubbles | Procedural. No bubble is tracked |
-| Light through the bottle onto the table | Dithered shadow only, no caustics |
+| Light through the bottle onto the table | Refracted through a cylinder and tinted by the real path length. Base, shoulders and the surface do not focus; directional light only |
 
 ## Known limitations
 
@@ -49,7 +57,10 @@ rising spheres tested along the ray, with the bright ring that total reflection 
   holds opaque objects only. Through thin or barely bending glass the framebuffer blends through, so other
   bottles stay visible there; through the liquid they vanish.
 - Reflections inside the glass use what is on screen, blurred. Godot does not let a spatial shader read the sky.
-- The first bottle of each shape takes 60 to 120 ms to bake. Create one during loading.
+- Light through the bottle also brightens surfaces that another object shades, and does not show up inside other
+  bottles.
+- The distance fields of the four shapes ship in `system/baked/`. After changing an outline, call
+  `BottleMeshGenerator.save_baked_shapes()`; until then the changed shape is baked at first use (60 to 120 ms).
 - Uniform scale only.
 
 ## Use
@@ -89,6 +100,8 @@ RTX 5070, Ryzen 5 9600X, Godot 4.8 stable, December 2026.
 | :--- | :--- |
 | Six bottles, 1920x1080, line-up view (scene with minus without them) | 0.47 ms GPU |
 | One bottle filling most of the frame, whole demo, 1600x900 | 2.2 ms GPU |
+| Light through all six bottles, same view | 0.07 to 0.08 ms GPU |
+| First bottle of a shape, baked file / no file | 1.9 to 2.8 ms / 58 to 118 ms CPU |
 | Solving the liquid plane once | 0.06 to 0.07 ms CPU, only when the tilt changes |
 | Same shake at 30, 60, 144 and 700 fps | Agitation 0.06 to 0.10, no foam difference |
 
