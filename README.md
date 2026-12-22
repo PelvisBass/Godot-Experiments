@@ -17,6 +17,9 @@ Free to use under the [MIT licence](LICENSE).
     <td align="center"><a href="#wind-and-weather"><img src="docs/images/thumb_weather.jpg" alt="Wind and weather"><br>Wind and weather</a></td>
     <td align="center"><a href="#volumetric-clouds"><img src="docs/images/thumb_clouds.jpg" alt="Volumetric clouds"><br>Volumetric clouds</a></td>
   </tr>
+  <tr>
+    <td align="center"><a href="#shader-experiments"><img src="docs/images/thumb_shaders.jpg" alt="Shader experiments"><br>Shader experiments</a></td>
+  </tr>
 </table>
 
 ## Getting started
@@ -175,6 +178,28 @@ Ray-marched clouds on a curved planet that the camera can fly below, through and
 **Cost:** 0.9 to 3.6 ms of GPU time added at High quality.
 
 **Docs:** [overview](docs/volumetric_clouds/overview.md)
+
+## Shader experiments
+
+Smaller effects that are mostly one shader, collected in `experiments/shader_experiments/`.
+
+### Retroreflection
+
+![Signs lit by your own headlights, a rainbow on a sign, and another car's light from two places](docs/images/retroreflection.jpg)
+
+Road signs, studs and safety clothing that light up only for whoever is near the lamp.
+
+- Works with every spot, omni and directional light, separately per lamp
+- Someone else's headlights leave a sign dark for you unless you stand beside them
+- A rainbow at the rare steep angle where real sheeting shows one, computed from the optics
+- Six grades, from sign sheeting to jacket tape and lane paint
+
+**Demo:** `experiments/shader_experiments/retroreflection/demo/retroreflection_demo.tscn`. `1`–`6` views, `R` effect
+on or off, `F` flashlight, `N` other car, `WASD` drive or walk.
+
+**Cost:** too small to measure in the demo; 0.24 ms if sheeting fills a 2826 × 1587 frame.
+
+**Docs:** [overview](docs/shader_experiments/retroreflection.md)
 
 ---
 

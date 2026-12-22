@@ -12,6 +12,7 @@ keeping of every experiment sits in its `system/` folder and can be copied into 
 | **Weather effects** | Rain, snow that builds up and takes footprints, puddles, hail, lightning and sound, all kept out by roofs | `weather_showcase`, `greybox` | [overview](weather_fx/overview.md) |
 | **Weather and wind** | One wind field and one weather state (10 presets) that the other experiments follow | `weather_demo` | [overview](weather/overview.md) |
 | **Volumetric clouds** | Ray-marched clouds from stratus to anvils that the camera can fly through | `volumetric_clouds_demo` | [overview](volumetric_clouds/overview.md) |
+| **Shader experiments** | Smaller single-shader effects. So far: retroreflective road signs, studs and clothing | `retroreflection_demo` | [index](shader_experiments/README.md), [retroreflection](shader_experiments/retroreflection.md) |
 
 Known problems are listed in the `TODO.md` of an experiment where there is one.
 
