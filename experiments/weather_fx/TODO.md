@@ -12,6 +12,5 @@
 - [ ] A shallow straight dip can show in deep snow along the edge of a roof.
 - [ ] Puddles do not flow, and rain does not run down roofs into gutters.
 - [ ] Clouds are missing from the sky reflection (needs a cloud cubemap from `volumetric_clouds`).
-- [ ] Deep drifts vanish at once when the snow on open ground has melted to 2 mm.
 - [ ] The showcase borrows its trees from `vegetation_grass`. Only the demo needs them, not `system/`.
 - [ ] Only tested on one NVIDIA card.

@@ -81,7 +81,7 @@ func _update_ground(fx: WeatherFX, before: WeatherMaps, forget: bool) -> void:
 		fx.wetness, fx.water, fx.snow_depth, 0.0,
 		1.0 / fx.seconds_to_soak, 1.0 / fx.seconds_to_dry, 1.0 / fx.seconds_to_fill_puddles, 1.0 / fx.seconds_to_drain_puddles,
 		fx.melt_speed(), fx.prints_last, fx.puddle_scale, fx.puddle_amount,
-		heading.x, heading.y, clampf(wind.length() / 9.0, 0.15, 1.0), 0.0,
+		heading.x, heading.y, fx.drift_strength(), 0.0,
 	])
 	for stamp: PackedFloat32Array in stamps:
 		params.append_array(stamp)

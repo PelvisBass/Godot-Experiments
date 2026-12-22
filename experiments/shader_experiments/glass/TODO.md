@@ -10,5 +10,3 @@
 - [ ] Only flat panes with a simple 0..1 UV have been tested. Curved car windows have not.
 - [ ] Depth of field uses the scene behind the glass, so drops blur along with it.
 - [ ] The Mobile renderer, and Direct3D 12 on Windows, have not been tested.
-- [ ] Surfaces with the wet-weather material of `weather_fx` come out black in reflection probes. The demo leaves its
-      indoor materials alone for that reason. The cause is in `weather_fx` and has not been looked into.

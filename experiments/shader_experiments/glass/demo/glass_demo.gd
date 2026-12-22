@@ -69,7 +69,7 @@ func _ready() -> void:
 		rain.wet((pane as MeshInstance3D).material_override as GlassMaterial)
 	fx = WeatherFX.new()
 	add_child(fx)
-	fx.convert_materials(_outdoors) # its wet surfaces come out black in the room's reflection probe
+	fx.convert_materials(_outdoors) # the room stays dry
 	GlassDemoSurfaces.add_heights(_outdoors)
 	fx.set_ground(1.0, 0.7, 0.0)
 	_build_hud()

@@ -182,6 +182,12 @@ between Low and Ultra end at the same video memory each time. No other graphics 
 - **White blobs in puddles:** the sharp glint of a sun that was behind closed clouds. `WeatherLighting` now turns
   the sun's specular off as the deck closes.
 
+- **Black in reflection probes:** the materials turned normals by `FRONT_FACING`, which is the wrong way round when
+  Godot draws a probe, so every surface was lit from behind. Culled materials need no such test. Two-sided ones now ask
+  which side faces the camera.
+- **Drifts that sank at once:** the raised snow was switched off by the depth on open ground, while drifts are up to 3.25
+  times as deep. `drift_depth` now follows the deepest drift that the rules allow, and the surface stays until it is gone.
+
 ## Sources
 
 - Sébastien Lagarde's rain work, as covered by fxguide: <https://www.fxguide.com/?p=42356> (wet surfaces, ripples)

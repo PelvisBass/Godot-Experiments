@@ -20,7 +20,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 n = normalize(FRONT_FACING ? world_normal : -world_normal);
+	// The side that faces the camera. FRONT_FACING is the wrong way round in reflection probes.
+	vec3 face = cross(dFdx(world_pos), dFdy(world_pos));
+	face *= sign(dot(face, CAMERA_POSITION_WORLD - world_pos));
+	vec3 n = normalize(dot(world_normal, face) < 0.0 ? -world_normal : world_normal);
 	float alpha;
 	float occlusion;
 	WxSurface s = wx_material(UV, n, mat3(INV_VIEW_MATRIX) * TANGENT, mat3(INV_VIEW_MATRIX) * BINORMAL, alpha, occlusion);

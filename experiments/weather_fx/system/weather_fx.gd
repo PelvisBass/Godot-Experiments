@@ -13,6 +13,8 @@ const GROUP: StringName = &"weather_fx"
 ## Put trees, characters and anything thin or moving on this render layer (19). They still stop the
 ## rain, but the lying snow and the ground's memory look through them.
 const NO_BLANKET_LAYER: int = 1 << 18
+## The most that a full wind adds to the depth of a drift, see drifting() in ground_memory.glsl.
+const DRIFT_GAIN: float = 2.25
 const GLOBALS: Dictionary[StringName, int] = {
 	&"wx_cover_tex": RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D,
 	&"wx_snow_tex": RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D,
@@ -74,6 +76,8 @@ var wetness: float = 0.0
 var water: float = 0.0
 var snow_depth: float = 0.0
 var ice: float = 0.0
+## The deepest that a drift anywhere on the map can still be (m). Drifts outlast the snow in the open.
+var drift_depth: float = 0.0
 ## Current intensities, 0..1.
 var rain_rate: float = 0.0
 var snow_rate: float = 0.0
@@ -244,7 +248,7 @@ func _process(delta: float) -> void:
 	shelter = lerpf(shelter, _shelter_now, 1.0 - exp(-dt * 4.0))
 
 	falling.update(self, dt, eye, _eye_velocity)
-	blanket.update(eye, snow_depth)
+	blanket.update(eye, drift_depth)
 	_publish()
 
 
@@ -302,10 +306,23 @@ func melt_speed() -> float:
 	return maxf(temperature, 0.0) * melt_cm_per_minute * 0.01 / 60.0
 
 
+## How strongly the wind heaps snow up, 0..1.
+func drift_strength() -> float:
+	return clampf(Vector2(settled_wind.x, settled_wind.z).length() / 9.0, 0.15, 1.0)
+
+
+func _drift_factor() -> float:
+	return 1.0 + DRIFT_GAIN * drift_strength()
+
+
 ## The same rules as ground_memory.glsl, for ground under an open sky.
 func _age_ground(dt: float) -> void:
 	var t := dt * time_scale
-	var melt := minf(melt_speed() * t * (1.0 + 2.0 * rain_rate), snow_depth)
+	var thaw := melt_speed() * t * (1.0 + 2.0 * rain_rate)
+	var melt := minf(thaw, snow_depth)
+	drift_depth = maxf(drift_depth - thaw, 0.0)
+	if snow_rate > 0.0:
+		drift_depth = maxf(drift_depth, minf(drift_depth + snow_speed() * t * _drift_factor(), deepest_snow * 1.6))
 	snow_depth = clampf(snow_depth - melt + snow_speed() * t, 0.0, deepest_snow)
 	# New snow is powder. It packs with time, and at once when it thaws.
 	loose_snow = clampf(loose_snow + t * (snow_rate / 15.0 - 1.0 / 500.0 - 0.05 * maxf(temperature, 0.0)), 0.0, 1.0)
@@ -327,7 +344,7 @@ func _age_ground(dt: float) -> void:
 
 ## What presses into the snow since the last call, as WeatherMaps hands it to the GPU.
 func take_stamps() -> Array[PackedFloat32Array]:
-	if snow_depth > 0.001:
+	if drift_depth > 0.001:
 		for node: Node in get_tree().get_nodes_in_group(WeatherInteractor.GROUP):
 			var foot := node as WeatherInteractor
 			if foot != null and foot.enabled and foot.global_position.distance_to(_last_eye) < quality.map_extent * 0.5:
@@ -349,6 +366,7 @@ func set_ground(p_wetness: float, p_water: float, p_snow: float, p_ice: float = 
 	wetness = p_wetness
 	water = p_water
 	snow_depth = p_snow
+	drift_depth = p_snow * _drift_factor()
 	ice = p_ice
 	icicle_growth = icicles
 	loose_snow = 1.0 if p_snow > 0.0 else 0.0

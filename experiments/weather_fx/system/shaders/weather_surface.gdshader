@@ -13,7 +13,7 @@ void vertex() {
 
 void fragment() {
 	if (!wx_capturing(CAMERA_VISIBLE_LAYERS)) {
-		vec3 n = normalize(FRONT_FACING ? world_normal : -world_normal);
+		vec3 n = normalize(world_normal); // back faces are culled
 		float alpha;
 		float occlusion;
 		WxSurface s = wx_material(UV, n, mat3(INV_VIEW_MATRIX) * TANGENT, mat3(INV_VIEW_MATRIX) * BINORMAL, alpha, occlusion);
