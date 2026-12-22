@@ -72,6 +72,10 @@ func _on_frame() -> void:
 				groom.forced_lod = int(kv[1])
 			elif kv.size() == 2 and kv[0] == "yaw":
 				hero.rotation.y = float(kv[1])
+			elif kv.size() == 2 and kv[0] == "wind":
+				mgr.wind_speed = float(kv[1])
+			elif kv[0] == "nogrid":
+				groom.profile.lod_enable_density_grid = [false, false, false, false]
 			elif kv[0] == "nocol":
 				var cl: Array = []
 				_colliders(hero, cl)

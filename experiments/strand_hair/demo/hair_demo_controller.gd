@@ -527,6 +527,7 @@ func _spawn_hero() -> void:
 		_current_motion_idx as HairDemoCharacter.MotionMode,
 		0.0
 	)
+	_hero.hair_groom.rebuilt.connect(_sync_hero_sliders)
 	_hero.hair_groom.enable_lod = _lod_enabled
 	_hero.hair_groom.debug_shader_mode = _current_debug_mode
 	_hero.hair_groom.show_guide_strands = _guides_visible
@@ -994,7 +995,6 @@ func _select_style(idx: int) -> void:
 		_hero.hair_groom.set_profile(prof, true)
 		if _stylized_check:
 			_stylized_check.set_pressed_no_signal(prof.stylized_enabled)
-		_sync_hero_sliders()
 		if prof.is_anime_preset() and _crowd_tier_idx == 0:
 			# Step camera back slightly so giant spikes & floor-length twin-tails frame cleanly!
 			var dist := 1.28 if prof.style_preset == StrandHairProfile.StylePreset.ANIME_TWIN_TAILS else 1.12

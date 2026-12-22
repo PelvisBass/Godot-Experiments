@@ -9,6 +9,9 @@ extends Node3D
 ##    tiers physics substeps / update cadence / Eulerian density grid per NPC!
 ##  - Works with custom artist guide curves or built-in StrandHairProfile presets.
 
+## The hair was generated and laid out again.
+signal rebuilt
+
 const LOD_DEBUG_COLORS: Array[Color] = [
 	Color(0.18, 0.92, 0.35), # LOD 0 (Hero) - Green
 	Color(0.95, 0.85, 0.18), # LOD 1 (Mid)  - Yellow
@@ -41,6 +44,10 @@ static var _identity_cache := PackedFloat32Array()
 		headwear = v
 		if is_node_ready() and groom_data != null:
 			refresh_headwear()
+
+## Generate the hair on a worker thread, in _ready() and in set_profile(). The old hair stays until the new one is
+## ready a moment later, and a new head is bald until then. rebuild_groom() itself always finishes before it returns.
+@export var generate_in_background: bool = false
 
 @export_group("LOD & Rendering")
 @export var enable_lod: bool = true
@@ -93,6 +100,9 @@ var _guide_debug_mm: MultiMesh
 var _guide_debug_mat: ShaderMaterial
 var _grid_debug_mesh: MeshInstance3D
 
+var _background_tasks: Array[int] = []
+var _generation: int = 0 # counts rebuilds, so that a background result that was overtaken is dropped
+
 var _guide_row_offset: int = 0
 var _groom_data_version: int = 0 # bumped on every rebuild so the manager knows which sim state is stale
 var _needs_sim_reset: bool = true
@@ -125,7 +135,10 @@ func _ready() -> void:
 		profile = StrandHairProfile.create_preset(StrandHairProfile.StylePreset.LONG_WAVY_LAYERED)
 	_ensure_render_nodes()
 	_ensure_colliders()
-	rebuild_groom()
+	if generate_in_background and prepared_data == null:
+		rebuild_groom_in_background()
+	else:
+		rebuild_groom()
 	_manager = StrandHairManager.get_or_create(get_tree())
 	if _manager != null:
 		_manager.register_groom(self)
@@ -136,13 +149,47 @@ func _exit_tree() -> void:
 		_manager.unregister_groom(self)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for task: int in _background_tasks:
+			WorkerThreadPool.wait_for_task_completion(task)
+
+
 ## Replace profile at runtime (e.g. changing hairstyle on an NPC or in a character creator).
 func set_profile(new_profile: StrandHairProfile, rebuild: bool = true) -> void:
+	if rebuild and is_inside_tree() and generate_in_background:
+		rebuild_groom_in_background(new_profile)
+		return
 	profile = new_profile
 	if rebuild and is_inside_tree():
 		rebuild_groom()
 	else:
 		apply_shading_params()
+
+
+## Like rebuild_groom(), but generates on a worker thread and keeps the present hair until the result is there.
+## `profile` changes at that moment too. A later rebuild replaces this one. Await `rebuilt` to know when it is done.
+func rebuild_groom_in_background(new_profile: StrandHairProfile = profile) -> void:
+	if new_profile == null:
+		new_profile = StrandHairProfile.create_preset(StrandHairProfile.StylePreset.LONG_WAVY_LAYERED)
+	_generation += 1
+	var generation := _generation
+	var tree := get_tree()
+	# The thread works on a copy, so the profile may change in the meantime.
+	var source := new_profile.duplicate() as StrandHairProfile
+	var result: Array[StrandHairGenerator.GroomData] = []
+	var task := WorkerThreadPool.add_task(func() -> void:
+		result.append(StrandHairGenerator.generate_from_profile(source)))
+	_background_tasks.append(task)
+	while not WorkerThreadPool.is_task_completed(task) or not is_inside_tree():
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	_background_tasks.erase(task)
+	if generation != _generation:
+		return
+	profile = new_profile
+	prepared_data = result[0]
+	rebuild_groom()
 
 
 ## Rebuild procedural groom buffers and static render-strand binding textures.
@@ -158,6 +205,7 @@ func rebuild_groom(custom_guide_curves: Array = [], custom_part_ids: PackedInt32
 	else:
 		groom_data = StrandHairGenerator.generate_from_profile(profile)
 	prepared_data = null
+	_generation += 1
 	_groom_data_version += 1
 
 	# Configure MultiMesh with progressive stratified strand/chunk instances
@@ -201,6 +249,7 @@ func rebuild_groom(custom_guide_curves: Array = [], custom_part_ids: PackedInt32
 
 	if _manager != null and is_instance_valid(_manager):
 		_manager.mark_groom_dirty()
+	rebuilt.emit()
 
 
 ## Lays the hair out for the current headwear, or as it was without. Needed after moving or changing the headwear.
@@ -591,8 +640,8 @@ func pack_actor_data_into(
 	dst[base + 63] = float(flags)
 
 	# grid_bounds: center around head or lower-face beard volume!
-	var grid_extent := maxf(profile.strand_length * 1.45 + 0.28, 0.56)
-	var base_center := (profile.face_center + Vector3(0.0, -profile.strand_length * 0.35, 0.03)) if profile.is_facial_hair else (profile.scalp_center + Vector3(0.0, -profile.strand_length * 0.28, -0.02))
+	var grid_extent := StrandHairGenerator.get_density_grid_extent(profile)
+	var base_center := StrandHairGenerator.get_density_grid_centre(profile)
 	var grid_center := curr_xf * base_center
 	dst[base + 64] = grid_center.x
 	dst[base + 65] = grid_center.y
@@ -776,7 +825,7 @@ func _update_debug_overlays() -> void:
 
 	if _grid_debug_mesh != null:
 		# Build crisp wireframe cube + subdivided 4x4x4 grid lines representing the 16^3 Eulerian volume
-		var grid_extent := maxf(profile.strand_length * 1.45 + 0.28, 0.56)
+		var grid_extent := StrandHairGenerator.get_density_grid_extent(profile)
 		var center_local := (profile.face_center + Vector3(0.0, -profile.strand_length * 0.35, 0.03)) if profile.is_facial_hair else (profile.scalp_center + Vector3(0.0, -profile.strand_length * 0.28, -0.02))
 		var half := grid_extent * 0.5
 		var im := ImmediateMesh.new()

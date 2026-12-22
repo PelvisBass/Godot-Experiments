@@ -20,6 +20,7 @@ class GroomData:
 	var rest_local_pos: PackedFloat32Array = PackedFloat32Array() # xyz = local pos, w = pin/stiffness mask
 	var rest_seg_len: PackedFloat32Array = PackedFloat32Array()   # xyz = init pos, w = rest seg len
 	var rest_local_dir: PackedFloat32Array = PackedFloat32Array() # xyz = Bishop local dir, w = local stiff scale
+	var rest_density: PackedFloat32Array = PackedFloat32Array()   # how much hair is around each point, as the grid counts it
 	var guide_meta: PackedInt32Array = PackedInt32Array()         # 4 uints: actor_idx, part_id, flags, seed
 	var tex_width: int = 256
 	var tex_height: int = 1
@@ -34,6 +35,59 @@ class GroomData:
 
 ## Main entry point: generates a complete GroomData from a StrandHairProfile.
 static func generate_from_profile(profile: StrandHairProfile) -> GroomData:
+	var data := _generate_style(profile)
+	_measure_rest_density(data, profile)
+	return data
+
+
+## Centre and edge length of the density grid around a groom, in the space of the head.
+static func get_density_grid_centre(profile: StrandHairProfile) -> Vector3:
+	if profile.is_facial_hair:
+		return profile.face_center + Vector3(0.0, -profile.strand_length * 0.35, 0.03)
+	return profile.scalp_center + Vector3(0.0, -profile.strand_length * 0.28, -0.02)
+
+
+static func get_density_grid_extent(profile: StrandHairProfile) -> float:
+	return maxf(profile.strand_length * 1.45 + 0.28, 0.56)
+
+
+## Counts the hair at rest the way hair_grid_splat.glsl counts it in motion. Heads without a grid use the result.
+static func _measure_rest_density(data: GroomData, profile: StrandHairProfile) -> void:
+	const DIM := StrandHairManager.GRID_DIM
+	var points := data.guide_count * CVS_PER_STRAND
+	var cells := PackedFloat32Array()
+	cells.resize(DIM * DIM * DIM)
+	var scale := DIM / get_density_grid_extent(profile)
+	var corner := get_density_grid_centre(profile) - Vector3.ONE * (0.5 * DIM / scale)
+	for i: int in range(points):
+		if i % CVS_PER_STRAND == 0 or data.rest_local_pos[i * 4 + 3] >= 0.99:
+			continue
+		var at := (_point(data, i) - corner) * scale - Vector3.ONE * 0.5
+		var cell := Vector3i(at.floor())
+		var part := at - Vector3(cell)
+		for k: int in range(8):
+			var step := Vector3i(k & 1, (k >> 1) & 1, k >> 2)
+			var index := _cell_index(cell + step, DIM)
+			if index >= 0:
+				cells[index] += (part.x if step.x == 1 else 1.0 - part.x) \
+						* (part.y if step.y == 1 else 1.0 - part.y) * (part.z if step.z == 1 else 1.0 - part.z)
+	data.rest_density.resize(points)
+	for i: int in range(points):
+		var index := _cell_index(Vector3i(((_point(data, i) - corner) * scale).floor()), DIM)
+		data.rest_density[i] = cells[index] if index >= 0 else 0.0
+
+
+static func _point(data: GroomData, i: int) -> Vector3:
+	return Vector3(data.rest_local_pos[i * 4], data.rest_local_pos[i * 4 + 1], data.rest_local_pos[i * 4 + 2])
+
+
+static func _cell_index(cell: Vector3i, dim: int) -> int:
+	if cell.x < 0 or cell.y < 0 or cell.z < 0 or cell.x >= dim or cell.y >= dim or cell.z >= dim:
+		return -1
+	return (cell.z * dim + cell.y) * dim + cell.x
+
+
+static func _generate_style(profile: StrandHairProfile) -> GroomData:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = profile.groom_seed
 
@@ -237,6 +291,7 @@ static func generate_from_custom_guides(
 	var pad := Vector3.ONE * (profile.strand_length * 0.80 + 0.18)
 	data.local_aabb = AABB(aabb_min - pad, (aabb_max - aabb_min) + pad * 2.0)
 	_build_uniform_render_strand_tables(data, profile, guide_roots, guide_normals, guide_dirs, guide_parts, guide_clump_leader, rng)
+	_measure_rest_density(data, profile)
 	return data
 
 

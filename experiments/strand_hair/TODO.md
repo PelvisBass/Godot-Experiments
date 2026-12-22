@@ -2,9 +2,8 @@
 
 - [ ] Curly is the weakest style: the coils are visible up close, but from further away it reads as a rough
       surface and lacks volume.
-- [ ] Changing the style of one head generates the groom on the main thread and stalls for 125-360 ms, a beard
-      for about 190 ms, putting on headwear for 90-150 ms.
-      `prepared_data` avoids it; the demo uses it for crowds only.
+- [ ] Putting on headwear, or changing the hair below it, lays the hair out on the main thread and stalls for
+      60-210 ms. Changing the base head in the demo still generates there too.
 - [ ] Collision fields are rigid: a neck that bends needs one field per bone (not tried yet), and deforming skin is
       not followed.
 - [ ] Tied styles: between the scalp and the hair tie, guides run up to 12 mm below the skin between two points. The
@@ -13,7 +12,8 @@
       around it before they slide off.
 - [ ] The rake gesture of the demo hand glides over the hair and hardly lifts it.
 - [ ] The push-out of drawn strands costs about 0.8 ms with 15 heads near the camera.
-- [ ] Actors without a density grid slot (beyond the closest 8) get no wind shielding, so their hair moves more.
+- [ ] Heads without a density grid (far away, or beyond the closest 8) take wind shielding from the hair at rest, so
+      in a head whip, where the hair leaves that shape, they still move differently from heads with a grid.
 - [ ] With gravity, drag, volume and colliders all switched off, hair keeps wobbling slightly.
 - [ ] Hair passing over the shoulder of the demo bust can hang past its cut edge.
 - [ ] Buzz cuts: where the hair points at the camera the scalp shows a little grey between the strands.
@@ -27,4 +27,4 @@
       layer.
 - [ ] Headwear is not a collider in the solver: hair swinging against a wide brim is corrected when drawn only. It cannot be pulled off or pushed around while the hair reacts.
 - [ ] Cel shading on short realistic cuts gives a frosty highlight. It is meant for the stylised styles.
-- [ ] Exporting a project with this module has not been tested.
+- [ ] Exporting a project with this module has not been tested (no export templates on the development machine).

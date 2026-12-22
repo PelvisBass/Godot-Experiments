@@ -177,6 +177,7 @@ func setup(
 	hair_groom.auto_create_default_colliders = false
 	hair_groom.colliders = [_body_collider]
 	head_pivot.add_child(hair_groom)
+	hair_groom.generate_in_background = true # from here on, so that a new head is never bald
 
 
 ## Live-swaps the realistic base head bust and re-fits scalp + facial hair & colliders cleanly!
@@ -228,6 +229,7 @@ func set_facial_hair(facial_profile: StrandHairProfile, prepared: StrandHairGene
 		facial_groom.name = "FacialHairGroom"
 		facial_groom.profile = facial_profile
 		facial_groom.prepared_data = prepared
+		facial_groom.generate_in_background = true
 		facial_groom.auto_create_default_colliders = false
 		facial_groom.colliders = [_body_collider]
 		facial_groom.headwear = headwear

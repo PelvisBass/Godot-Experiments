@@ -244,6 +244,15 @@ vec4 read_grid_cell(int base_cell, ivec3 c) {
 	) * INV_FIXED_SCALE;
 }
 
+float hair_occlusion(float density) {
+	return clamp(1.0 - smoothstep(1.8, 18.0, density) * 0.58, 0.38, 1.0);
+}
+
+// Outer hair shields what lies behind it: air hardly moves through a dense lock.
+float air_flow(float density) {
+	return mix(1.0, 0.2, smoothstep(0.5, 8.0, density));
+}
+
 void sample_eulerian_grid(int grid_slot, vec4 grid_bounds, vec3 world_pos, out float density, out vec3 grad_density, out vec3 avg_vel) {
 	vec3 g = (world_pos - grid_bounds.xyz) * grid_bounds.w + vec3(float(GRID_DIM) * 0.5);
 	ivec3 ci = ivec3(floor(g));
@@ -401,6 +410,7 @@ void main() {
 	float pin_mask[N];
 	float seg_len[N];
 	float density_ao[N];
+	float rest_density[N]; // hair around the point in the rest pose, used without a grid
 
 	// Root CV's prev_pos.w (its unused segment length) stores the last simulated substep dt.
 	float last_sub_dt = prev_pos[base_pid].w;
@@ -413,7 +423,8 @@ void main() {
 		seg_len[i] = pp.w;
 		pin_mask[i] = rl.w;
 		rest_w[i] = (actor.world_from_local * vec4(rl.xyz, 1.0)).xyz;
-		density_ao[i] = 1.0;
+		rest_density[i] = max(cp.w - 1.0, 0.0);
+		density_ao[i] = hair_occlusion(rest_density[i]);
 	}
 
 	// Teleport / initial spawn safety check
@@ -597,10 +608,9 @@ void main() {
 					sample_eulerian_grid(grid_slot, actor.grid_bounds, pos[i], dens, grad_d, grid_v);
 
 					// Dynamic self-shadowing AO from local hair density (written to output texture!)
-					density_ao[i] = clamp(1.0 - smoothstep(1.8, 18.0, dens) * 0.58, 0.38, 1.0);
+					density_ao[i] = hair_occlusion(dens);
 
-					// Outer hair shields what lies behind it: air hardly moves through a dense lock.
-					f_aero *= mix(1.0, 0.2, smoothstep(0.5, 8.0, dens));
+					f_aero *= air_flow(dens);
 
 					// Pressure repulsion down density gradient prevents strands collapsing flat,
 					// suppressed near gathered hair-tie transitions and on short cuts
@@ -621,6 +631,8 @@ void main() {
 						float f_blend = clamp(strand_friction * smoothstep(0.30, 3.5, dens) * frames, 0.0, 0.42);
 						vel = mix(vel, grid_v, f_blend);
 					}
+				} else if (short_vol_scale > 0.01) {
+					f_aero *= air_flow(rest_density[i]);
 				}
 
 				// The groom was authored with gravity already acting, so in the rest pose the fibre's own stiffness

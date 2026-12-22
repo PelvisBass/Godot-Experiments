@@ -363,7 +363,7 @@ func _rebuild_batched_buffers() -> void:
 				init_curr[dst4 + 0] = wp.x
 				init_curr[dst4 + 1] = wp.y
 				init_curr[dst4 + 2] = wp.z
-				init_curr[dst4 + 3] = 0.0 if pin_mask >= 0.99 else 1.0
+				init_curr[dst4 + 3] = 0.0 if pin_mask >= 0.99 else 1.0 + gd.rest_density[gi * CVS_PER_STRAND + c]
 
 				init_prev[dst4 + 0] = wp.x
 				init_prev[dst4 + 1] = wp.y

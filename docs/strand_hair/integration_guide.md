@@ -112,7 +112,15 @@ Drop a **`StrandHairWindZone`** anywhere in your scene (up to 8 active simultane
 
 ## Step 7: Spawn many characters without a stall
 
-Generating a groom takes tens to hundreds of milliseconds. Do it on a worker thread and hand over the result:
+Generating a groom takes tens to hundreds of milliseconds. The simplest way around it is
+
+```gdscript
+groom.generate_in_background = true
+```
+
+`_ready()` and `set_profile()` then generate on a worker thread. The old hair stays until the new one is ready, and
+`rebuilt` is emitted when it is; `profile` changes at that moment too. A groom that is new to the scene is bald until
+then. To avoid that, generate first and hand over the result:
 
 ```gdscript
 # `job` is an object of yours with a `data` member: a lambda cannot assign to a captured local variable.

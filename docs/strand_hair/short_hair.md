@@ -18,5 +18,5 @@ than hair, then large patches of hair that all pointed the same way. Shading at 
 
 For crowds call `profile.limit_strands(8192)`: fewer strands, drawn wider in return.
 
-Building a cut takes 125-135 ms on the main thread, a beard 185-200 ms. For costs per frame see
+Building a cut takes 125-135 ms, a beard 185-200 ms, on a worker thread with `generate_in_background`. For costs per frame see
 [benchmarks.md](benchmarks.md).

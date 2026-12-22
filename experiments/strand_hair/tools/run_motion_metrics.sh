@@ -3,7 +3,8 @@
 # Hair inside the body or hand is measured by tools/collision_metrics.gd.
 # usage: tools/run_motion_metrics.sh <label> <style_idx> <motion_idx> <fps> [profile_prop=value ...]
 #   motion: 0 idle, 1 look around, 2 head whip, 3 jog, 4 spin 360, 5 still
-#   extra:  drive=<m/s> (constant sideways travel), yaw=<rad> (hero facing), nocol=1 (body colliders off)
+#   extra:  drive=<m/s> (constant sideways travel), yaw=<rad> (hero facing), nocol=1 (body colliders off), wind=<m/s>,
+#           nogrid=1 (as a head beyond the closest 8)
 # Output line "METRIC ..." gives mean/max per frame over ~2.8 s:
 #   bend_dev_p95/bend_dev_gt60  bend angle change vs rest (kinks)
 #   crown_mm/tip_mm  CV distance from rest (actor space)          | stretch_max  max segment length ratio

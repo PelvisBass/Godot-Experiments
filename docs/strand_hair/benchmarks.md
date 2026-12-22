@@ -37,7 +37,33 @@ This does not say that 50 heads close to the camera would cost 4 ms.
 Generating a long style takes 270-470 ms at full strand count and 55-60 ms with the crowd budget (96 guides,
 8192 strands), on one thread. The demo generates crowds on worker threads and all 49 extra heads stand after about 4.5 s; the longest frame while 49 heads
 appear is about 0.1 s, the same as in a run without a crowd. It was 6.3 s when done on the main thread.
-Changing the style of a single head still generates on the main thread and stalls for that long.
+
+Changing the style of one head, longest frame, at 3-6 ms per normal frame:
+
+| Change | On the main thread | `generate_in_background` |
+| :--- | :--- | :--- |
+| Long silky straight | 347 ms | 13 ms |
+| Layered pixie cut | 215 ms | 20 ms |
+| Long wavy layered | 373 ms | 16 ms |
+| Beard | - | 11 ms |
+
+Below headwear the hair is still pressed down on the main thread: 61 ms for a new style, 70-213 ms for putting
+something on.
+
+## Wind on heads without a density grid
+
+Only near heads, at most 8, have a grid that tells how much hair shields each point from the wind. The others use the
+density of the hair at rest, counted once when the groom is generated (9 ms of 361 ms). Mean distance of the tips from
+their rest position, head still, long wavy hair:
+
+| Wind | With a grid | Without, before | Without, now |
+| :--- | :--- | :--- | :--- |
+| 2.4 m/s | 27 mm | 111 mm | 25 mm |
+| 8 m/s | 79 mm | 274 mm | 78 mm |
+
+Two other styles agree with their grid version to within 3 mm as well. In a head whip the difference stays: 111 mm with
+a grid, 118 mm before, 126 mm now. The cost of 40 heads did not change (5.8 against 5.9 ms GPU).
+Reproduce with `tools/run_motion_metrics.sh <label> 0 5 60 wind=8 nogrid=1`.
 
 ## Short hair and beards
 
