@@ -23,6 +23,9 @@ reconstruction so still water stays still over any bed, RK2, Manning friction. T
 follows from the fastest wave the GPU measured (`cfl`), so high frame rates cost less and deep or fast water
 stays stable. If a frame would need more than `max_substeps`, the water runs in slow motion instead.
 
+**Open sides.** `open_sea_east` brings swell in at +X. `open_west`, `open_north` and `open_south` let waves and currents
+out: the solver sees a copy of the edge cell outside, with a slight pull towards sea level.
+
 **Leaving the surface** (`swe_detach_particles.glsl`). Water becomes particles where it runs over a ledge fast
 enough for its ballistic path to clear the bed, and where a wave front is too steep for a height field. It is
 taken out of a cell at a physical rate, collected, and released in particles of one fixed volume. A free list
@@ -48,7 +51,7 @@ takes its height from the simulation's edge cells.
 | :--- | :--- |
 | Waves, currents, run-up, rivers | Simulated, depth-averaged: no vertical structure, no eddies in the vertical |
 | Falls and splashes | Real volume and ballistic motion; particles do not push on each other |
-| Shape of a plunging breaker | Approximate. The lip is launched at an estimated speed; a height field cannot curl |
+| Shape of a plunging breaker | Approximate. The lip starts at the measured speed of the wave plus 10%; a height field cannot curl |
 | Whiteness of water | Driven by airtime and speed, not by simulated bubbles |
 | Open sea | Spectrum-based surface, not a simulation. Boats do not leave wakes there |
 | Caustics on the bed | Half from the simulated surface curvature, half a noise pattern |
@@ -60,7 +63,7 @@ takes its height from the simulation's edge cells.
    the level meshes. The bed is read once at start.
 3. For falls and breakers turn on `enable_3d_particles`. `particle_volume` sets the detail: water in the air divided
    by it must stay below `max_particles`.
-4. Optional: `FluidOpenOceanMesh` with `open_sea_east` on; `FluidBuoyancyBody` under rigid bodies.
+4. Optional: `FluidOpenOceanMesh` with `open_sea_east` and the other `open_*` sides on; `FluidBuoyancyBody` under rigid bodies.
 
 ```gdscript
 domain.add_fluid_source(Vector2(-4, 0), 1.2, 0.28, Vector2(2.3, 0))  # a spring: radius, depth, velocity
@@ -75,8 +78,8 @@ Wu 1982), ripples and the sea state, and its precipitation adds rain. See [weath
 ## Known limitations
 
 - Airborne water receives sun and sky light but no shadows.
-- The solver's open boundary is only on +X. The other sides are walls; the sea mesh hides that by joining their
-  height, but waves still reflect there.
+- Swell enters at +X only. The other sides are walls unless opened, and an open side still returns about a tenth of a
+  wave's height.
 - One screen-space effect serves one domain. Two domains with particles in one scene would show only the last.
 - `sample_water_at` reads data that is one to three frames old.
 - The cove terrain is a cut-out block; seen from far out its sides are visible.
@@ -107,4 +110,7 @@ time per frame: about 1 ms for the overview and 2 ms with the camera inside the 
 | Volume in the flume with the inflow off, 7.5 s, at 30, 60 and uncapped fps | Within 0.2% |
 | Still water in the tank after 8 s | 0.000 m/s, level everywhere |
 | Tank volume over 20 s of large waves | -0.25% |
+| Echo of a 41 mm wave from a side, 0.5 m deep: wall / `open_sea_east` / other open side | 83% / 9% / 11% (+X returned 33% before December 22) |
+| Splash in a 16 m pool, motion left after 20 s: walls / all sides open | 9.0 / 0.04 mm |
+| Speed of a crest from the solver's state against tracking it | 3 to 7% too low; √(gh) is 5 to 17% too low |
 | Twelve window resizes | Video memory returns to where it was |

@@ -37,7 +37,13 @@ signal gpu_ready
 @export var paddle_amplitude: float = 0.65
 @export var paddle_period: float = 1.65
 @export var paddle_x_offset: float = 0.35
+## Swell comes in at the +X side, and waves leave there.
 @export var open_sea_east: bool = false
+## Let waves and currents leave at the other sides instead of bouncing off a wall. Water rests at
+## `initial_water_level` out there. Nothing comes in.
+@export var open_west: bool = false ## -X
+@export var open_north: bool = false ## -Z
+@export var open_south: bool = false ## +Z
 @export var ocean_swell_amp: float = 0.28
 
 @export_group("Weather & Wetness")
@@ -610,7 +616,7 @@ func _process(delta: float) -> void:
 	var p_drag: float = particle_drag
 	var ocean_lvl: float = initial_water_level
 	var sw_amp: float = ocean_swell_amp
-	var b_flags: int = 1 if open_sea_east else 0
+	var b_flags: int = int(open_sea_east) | int(open_west) << 1 | int(open_north) << 2 | int(open_south) << 3
 	var rain_val: float = get_effective_rain()
 	var dry_r: float = wetness_dry_rate
 

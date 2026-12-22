@@ -115,8 +115,12 @@ void main() {
 				float strength = clamp((front - p.breaker_slope) * 1.9, 0.08, 0.6);
 				taken = h * min(6.0 * strength * p.dt, 0.3);
 				kind = 1.0;
-				// The lip runs ahead of the wave, which moves at about sqrt(g h).
-				float forward = max(speed, sqrt(p.gravity * h)) * 1.25;
+				// Speed of the wave form itself: the surface here rises by -div(h u), and a front of this slope
+				// that rises so fast must be moving at the ratio of the two. The lip runs a little ahead.
+				float outflow = (imageLoad(state_tex, id + ivec2(1, 0)).y - imageLoad(state_tex, id - ivec2(1, 0)).y) / (2.0 * cell.x)
+						+ (imageLoad(state_tex, id + ivec2(0, 1)).z - imageLoad(state_tex, id - ivec2(0, 1)).z) / (2.0 * cell.y);
+				float wave_speed = clamp(-outflow / front, speed, 2.0 * sqrt(p.gravity * h) + speed);
+				float forward = wave_speed * 1.1;
 				launch = vec3(dir.x * forward, clamp(0.25 + 0.6 * front, 0.25, 1.1), dir.y * forward);
 			}
 		}

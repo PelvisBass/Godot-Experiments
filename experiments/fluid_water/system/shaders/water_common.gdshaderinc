@@ -1,9 +1,12 @@
 // Shared by the simulated water surface and the open ocean around it.
 
+// Integer hash. The usual fract(p * 127.1) puts every tenth cell exactly on the wrap, where rounding gives
+// neighbouring cells different values and cuts straight edges into the noise.
 float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	uvec2 q = uvec2(ivec2(floor(p)) + 1000000);
+	uint n = (q.x * 747796405u) ^ (q.y * 2891336453u);
+	n = ((n >> 15u) ^ n) * 277803737u;
+	return float((n >> 13u) ^ n) / 4294967295.0;
 }
 
 float vnoise(vec2 p) {

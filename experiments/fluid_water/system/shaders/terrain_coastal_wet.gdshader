@@ -25,10 +25,13 @@ varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
 varying vec4 v_vcol;
 
+// Integer hash. The usual fract(p * 127.1) puts every tenth cell exactly on the wrap, where rounding gives
+// neighbouring cells different values and cuts straight edges into the noise.
 float hash21(vec2 p) {
-	p = fract(p * vec2(127.1, 311.7));
-	p += dot(p, p + 34.5);
-	return fract(p.x * p.y);
+	uvec2 q = uvec2(ivec2(floor(p)) + 1000000);
+	uint n = (q.x * 747796405u) ^ (q.y * 2891336453u);
+	n = ((n >> 15u) ^ n) * 277803737u;
+	return float((n >> 13u) ^ n) / 4294967295.0;
 }
 
 float vnoise(vec2 p) {

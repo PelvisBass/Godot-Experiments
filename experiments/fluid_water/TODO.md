@@ -3,7 +3,6 @@
 Coupling, spray rendering, open sea and time stepping were reworked on 2026-12-21; see `docs/fluid_water/overview.md`.
 
 - [ ] Airborne water has no shadows (a compositor effect cannot read the shadow atlas).
-- [ ] Only the +X side can be an open boundary; the others reflect waves.
+- [ ] Swell comes in at the +X side only. The other sides can be opened, but only let waves out.
+- [ ] About a tenth of a wave's height still comes back from an open side.
 - [ ] One `FluidSSFRCompositorEffect` serves one domain; two domains with particles in a scene need merged pools.
-- [ ] Plunging lips are launched at an estimated speed. Measuring the crest speed would be better.
-- [ ] Cove seabed shows faint straight edges close up under water; the cause has not been isolated.

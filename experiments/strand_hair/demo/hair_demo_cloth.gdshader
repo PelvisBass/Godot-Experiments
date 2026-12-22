@@ -13,9 +13,10 @@ void vertex() {
 }
 
 float hash(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	uvec2 q = uvec2(ivec2(floor(p)) + 1000000);
+	uint n = (q.x * 747796405u) ^ (q.y * 2891336453u);
+	n = ((n >> 15u) ^ n) * 277803737u;
+	return float((n >> 13u) ^ n) / 4294967295.0;
 }
 
 float noise(vec2 p) {

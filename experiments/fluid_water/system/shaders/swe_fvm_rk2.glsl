@@ -28,13 +28,18 @@ layout(push_constant, std430) uniform Params {
 	float sim_time;
 	float ocean_level;
 	float swell_amp;
-	int boundary_flags;  // bit 0: Flather open-sea +X boundary with directional swell
+	int boundary_flags;  // bit 0: open sea with swell at +X; bits 1, 2, 3: water leaves freely at -X, -Z, +Z
 	vec2 wind_accel;     // surface wind stress / water density (m^2/s^2), applied to hu, hv
 	vec2 _pad;
 } p;
 
-// Fetch conservative state (h, hu, hv, foam) with reflective walls OR
-// characteristic Flather open-sea radiation boundary on the +X edge (boundary_flags & 1).
+// Pull towards sea level at the freely open sides. It builds up while a wave passes the edge, because the outside
+// repeats the inside, so it is spread over the length of the domain. More holds the level tighter and reflects
+// long waves; 0 would let the level of the whole domain drift.
+const float LEVEL_PULL = 0.5;
+
+// State outside the +X edge comes from the open sea; outside the freely open sides it repeats the edge cell,
+// so waves run out and those running along the side are not disturbed. Closed sides mirror it.
 vec4 fetch_state(ivec2 c, out float bed_val) {
 	int nx = p.grid_size.x;
 	int ny = p.grid_size.y;
@@ -42,15 +47,28 @@ vec4 fetch_state(ivec2 c, out float bed_val) {
 	bool flip_v = false;
 	bool is_open_east = ((p.boundary_flags & 1) != 0) && (c.x >= nx);
 
+	ivec2 outward = ivec2(0);
+	if (c.x < 0 && (p.boundary_flags & 2) != 0) {
+		outward.x = -1;
+	} else if (c.y < 0 && (p.boundary_flags & 4) != 0) {
+		outward.y = -1;
+	} else if (c.y >= ny && (p.boundary_flags & 8) != 0) {
+		outward.y = 1;
+	}
+
 	ivec2 sc = c;
-	if (sc.x < 0) {
+	if (outward != ivec2(0)) {
+		sc = clamp(c, ivec2(0), p.grid_size - ivec2(1));
+	} else if (sc.x < 0) {
 		sc.x = -1 - sc.x;
 		flip_u = true;
 	} else if (sc.x >= nx) {
 		sc.x = is_open_east ? (nx - 1) : (2 * nx - 1 - sc.x);
 		flip_u = !is_open_east;
 	}
-	if (sc.y < 0) {
+	if (outward != ivec2(0)) {
+		// already in range
+	} else if (sc.y < 0) {
 		sc.y = -1 - sc.y;
 		flip_v = true;
 	} else if (sc.y >= ny) {
@@ -64,9 +82,9 @@ vec4 fetch_state(ivec2 c, out float bed_val) {
 	s.x = max(s.x, 0.0);
 
 	if (is_open_east) {
-		// Incoming swell + Flather radiation. FluidOpenOceanMesh.SWELL holds the same numbers.
-		//
-		// Outgoing river discharge & reflected beach waves exit cleanly with zero wall reflection!
+		// Incoming swell: its height and the flow that goes with it. FluidOpenOceanMesh.SWELL holds the same
+		// numbers. The state outside must not answer the waves that arrive from inside: the flux between the
+		// two lets those out by itself.
 		float z_world = (float(sc.y) - float(ny) * 0.5) * p.dx;
 		float w1 = 1.65;
 		float w2 = 2.45;
@@ -78,10 +96,8 @@ vec4 fetch_state(ivec2 c, out float bed_val) {
 		float h_ext = max(0.0, eta_ext - bed_val);
 		if (h_ext > p.dry_eps) {
 			float h_in = max(s.x, 0.20);
-			float eta_in = bed_val + s.x;
 			float c_wave = sqrt(p.gravity * h_in);
-			// Flather characteristic condition: incoming wave orbital velocity + radiation damper
-			float u_ext = -c_wave * (swell / max(h_in, 0.45)) + (c_wave / h_in) * (eta_in - eta_ext);
+			float u_ext = -c_wave * (swell / max(h_in, 0.45));
 			u_ext = clamp(u_ext, -3.5, 3.5);
 			s.x = h_ext;
 			s.y = h_ext * u_ext;
@@ -93,6 +109,10 @@ vec4 fetch_state(ivec2 c, out float bed_val) {
 		return s;
 	}
 
+	if (outward != ivec2(0) && s.x > p.dry_eps) {
+		float above = clamp(bed_val + s.x - p.ocean_level, -s.x, s.x);
+		s.yz += vec2(outward) * (LEVEL_PULL / length(vec2(outward * p.grid_size)) * sqrt(p.gravity * s.x) * above);
+	}
 	if (flip_u) {
 		s.y = -s.y;
 	}
