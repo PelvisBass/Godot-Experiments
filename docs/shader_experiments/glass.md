@@ -49,7 +49,7 @@ In the inspector: put a `GlassMaterial` on a `QuadMesh`, add a `GlassRain` node 
 | `wind_along` | Air along the glass. Sideways wind slants the tracks; from about 15 m/s upwards drops climb |
 | `seconds_to_dry`, `start_wet` | Drying time, and how wet the glass is at the start |
 | `advancing_angle`, `receding_angle` | How water sits on the surface. Closer together: smaller drops run |
-| `quality`, `tile_size` | Sharpness of the drops, and how soon the pattern repeats |
+| `quality`, `tile_size` | Sharpness of the drops, and the size of the simulated square of glass |
 
 ## How it works
 
@@ -57,7 +57,9 @@ In the inspector: put a `GlassMaterial` on a `QuadMesh`, add a `GlassRain` node 
 share of light that all three colours have in common goes through ordinary blending, and only the coloured remainder is
 read from the screen texture. That keeps rain, smoke and other windows visible behind the glass.
 
-**Drops.** `GlassRain` simulates one square of glass, and every pane shows a different part of it. A drop rests until its
+**Drops.** `GlassRain` simulates one square of glass, 0.8 m wide, and every pane shows a different part of it. A pane
+larger than that is patched together from randomly shifted parts, whose drops fade into each other along winding
+borders. A drop rests until its
 weight and the wind exceed what surface tension can hold (Furmidge's law with ElSherbini and Jacobi's factor of 24/π³).
 For the default contact angles that happens at a radius of 2.46 mm. Then it runs as fast as friction in the thin rim of
 water allows, swallows drops in its way, bends around places that hold water better, and leaves a film and small beads.
@@ -66,6 +68,8 @@ When it has lost enough it stops.
 **Drawing them.** The GPU draws all drops into a map of slopes, adds the film, and builds mipmaps that also store how
 much the slopes vary. The glass shader bends the view through the water with Snell's law, twice, and looks up where the
 ray meets the scene. That is why a drop shows the street upside down. Drops too small to see blur the view instead.
+Water also collects in an uneven bead on the lower frame. The bead is drawn, not simulated: it follows how hard it
+rains, and stays away when wind drives the drops upwards.
 
 ## What is real and what is not
 
@@ -75,6 +79,7 @@ ray meets the scene. That is why a drop shows the street upside down. Drops too 
 | When a drop lets go, merging, amount of water in a merge | Simulated |
 | Speed of running drops | Estimated from viscous friction, not compared with measurements |
 | Bending of the view | Real angles, but only of what is already on screen |
+| Water on the lower frame | Drawn, not simulated |
 | Outline of drops, film thickness, size and spacing of beads, wandering | Chosen by eye |
 | Shape of a drop | Simplified; it does not deform freely |
 | Frosting | A blur, not scattering from a rough surface |
@@ -90,6 +95,10 @@ Reflection of a clear pane against the exact result for two surfaces:
 
 Drops placed at 40 random spots: none of 2.0 mm let go, 13 of 2.4 mm, 39 of 2.8 mm and all of 3.2 mm. The spread is the
 uneven surface. 3000 merging hits kept the amount of water exact to seven digits.
+
+A 6.4 x 3.6 m sheet, only its water rendered, compared with itself shifted by the 0.8 m of the drop map: correlation
+0.995 without patches, at most 0.004 with them, sideways, down and diagonally. The patches cost less than the noise
+of the timing (0.03 ms).
 
 RTX 5070, Ryzen 5 9600X, 1920 x 1080, December 2026, rain at 0.4 with about 13 000 drops:
 

@@ -17,6 +17,7 @@ uniform sampler2D drop_map : repeat_enable, filter_linear_mipmap_anisotropic, hi
 uniform float rain_amount : hint_range(0.0, 1.0) = 0.0; // 0 dry, 1 wet
 uniform float drop_tile = 0.8; // metres covered by the drop map
 uniform vec2 drop_offset = vec2(0.0); // metres; give neighbouring panes different ones
+uniform float edge_water : hint_range(0.0, 1.0) = 0.0; // water standing along the lower edge of the pane
 
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
@@ -94,6 +95,68 @@ vec2 meet_scene(vec3 from, vec3 ray, vec2 uv, mat4 projection, mat4 inv_projecti
 	return z > from.z ? uv : clamp(found, vec2(0.001), vec2(0.999));
 }
 
+vec2 patch_shift(vec2 cell) {
+	uvec2 q = uvec2(ivec2(cell) + 4096) * uvec2(1597334673u, 3812015801u);
+	uint n = (q.x ^ q.y) * 1597334673u;
+	return vec2(float(n >> 16u), float(n & 0xFFFFu)) / 65536.0;
+}
+
+// The drop map repeats, so a large sheet is made of patches that show different parts of it. Along their winding
+// borders, a few centimetres wide, the drops of one fade out while those of the next fade in.
+vec4 drops_at(vec2 p, vec2 size) {
+	vec2 uv = (p + drop_offset) / drop_tile;
+	vec2 across_x = dFdx(uv);
+	vec2 across_y = dFdy(uv);
+	if (max(size.x, size.y) <= drop_tile) {
+		return textureGrad(drop_map, uv, across_x, across_y);
+	}
+	// Just under one tile, so no patch shows the same drop twice, and tall, since every border ends the drops' tracks.
+	vec2 q = p / (drop_tile * vec2(0.83, 0.96));
+	q += 0.10 * vec2(sin(q.y * 9.0 + 1.0) + 0.6 * sin(q.y * 23.0), 0.7 * sin(q.x * 11.0) + 0.5 * sin(q.x * 27.0 + 2.0));
+	q.x += 0.37 * drop_offset.x / drop_tile;
+	vec2 low = floor(q - 0.5);
+	vec2 share = smoothstep(vec2(0.47, 0.48), vec2(0.53, 0.52), q - 0.5 - low);
+	vec4 sum = vec4(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 corner = vec2(float(i & 1), float(i >> 1));
+		vec2 part = mix(1.0 - share, share, corner);
+		float weight = part.x * part.y;
+		if (weight > 0.001) {
+			sum += weight * textureGrad(drop_map, uv + patch_shift(low + corner), across_x, across_y);
+		}
+	}
+	return sum;
+}
+
+// Smooth random value 0..1 along a line, and its slope.
+vec2 lump_at(float x) {
+	float i = floor(x);
+	float f = x - i;
+	float a = patch_shift(vec2(i, 77.0)).x;
+	float b = patch_shift(vec2(i + 1.0, 77.0)).x;
+	return vec2(mix(a, b, f * f * (3.0 - 2.0 * f)), (b - a) * 6.0 * f * (1.0 - f));
+}
+
+// Water that has run down and stands on the frame: a wavy bead a few millimetres high, in the form of drops_at().
+vec4 bead_at(vec2 p, vec2 size) {
+	float up = size.y - p.y;
+	float pixel = max(fwidth(p.y), 0.0001);
+	if (up > 0.012 + pixel) {
+		return vec4(0.0);
+	}
+	float x = p.x + drop_offset.x * 7.0;
+	vec2 broad = lump_at(x / 0.031);
+	vec2 fine = lump_at(x / 0.0085 + 50.0);
+	float lump = 0.62 * broad.x + 0.38 * fine.x;
+	float height = mix(0.0006, 0.0065, lump * lump) * edge_water;
+	float steep = clamp(up / height, 0.0, 1.0);
+	float cover = clamp((height - up) / max(pixel, 0.0003) + 0.5, 0.0, 1.0) * clamp(height / pixel, 0.0, 1.0);
+	// Bulging most at the frame and meeting the glass above at the contact angle.
+	vec2 slope = vec2(steep * steep * (0.5 * broad.y + 0.7 * fine.y) * edge_water * 0.8, 0.95 * steep);
+	float unseen = 0.3 * smoothstep(0.3, 1.5, pixel / height);
+	return vec4(slope, 1.0, dot(slope, slope) + unseen) * cover;
+}
+
 float sheet_height(vec2 p) {
 	return sin(p.x * 5.1 + 1.7 * sin(p.y * 2.3)) + 0.6 * sin(p.y * 7.7 + 2.1 * sin(p.x * 3.1)) + 0.35 * sin(dot(p, vec2(13.0, 9.0)));
 }
@@ -137,7 +200,11 @@ void fragment() {
 
 	float water = 0.0;
 	if (rain_amount > 0.0) {
-		vec4 drops = texture(drop_map, (metres + drop_offset) / drop_tile);
+		vec4 drops = drops_at(metres, surface_size);
+		if (edge_water > 0.0) {
+			vec4 bead = bead_at(metres, surface_size);
+			drops = drops * (1.0 - bead.b) + bead;
+		}
 		water = clamp(drops.b * rain_amount, 0.0, 1.0);
 		if (water > 0.004) {
 			vec2 slope = drops.rg / max(drops.b, 0.02);

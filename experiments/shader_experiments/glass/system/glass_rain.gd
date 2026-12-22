@@ -67,6 +67,7 @@ var _owed: float = 0.0
 var _rng := RandomNumberGenerator.new()
 var _asleep: bool = false
 var _dry_for: float = 0.0
+var _edge_water: float = 0.0 # 0..1, standing on the lower frame
 
 # One entry per drop. A radius of 0 marks a free slot.
 var _x := PackedFloat32Array()
@@ -125,6 +126,7 @@ func _ready() -> void:
 		for heavy: int in _runners:
 			_remove(heavy)
 		_runners.clear()
+	_edge_water = clampf(_edge_target() * start_wet / 20.0, 0.0, 1.0)
 
 
 func _exit_tree() -> void:
@@ -159,6 +161,7 @@ func clear() -> void:
 	_free.clear()
 	_used = 0
 	drop_count = 0
+	_set_edge_water(0.0)
 	_asleep = false
 
 
@@ -183,6 +186,7 @@ func _connect_material(material: GlassMaterial) -> void:
 	material.set_shader_parameter(&"drop_map", _renderer.texture)
 	material.set_shader_parameter(&"drop_tile", tile_size)
 	material.set_shader_parameter(&"rain_amount", 1.0)
+	material.set_shader_parameter(&"edge_water", _edge_water)
 
 
 func _process(delta: float) -> void:
@@ -199,11 +203,34 @@ func _process(delta: float) -> void:
 	_rain(dt)
 	_run_drops(dt)
 	_dry(dt)
+	_fill_edge(dt)
 	step_usec = Time.get_ticks_usec() - started
 	runner_count = _runners.size()
 	_renderer.render(_gpu.slice(0, _used * 8).to_byte_array(), tile_size, _clock, dt)
 	# Dry, and the last film has gone as well.
-	_asleep = drop_count == 0 and intensity <= 0.0 and _film_gone(dt)
+	_asleep = drop_count == 0 and intensity <= 0.0 and _edge_water <= 0.0 and _film_gone(dt)
+
+
+## Runners feed the water on the lower frame, unless the wind drives them up. It dries slower than the drops.
+func _fill_edge(dt: float) -> void:
+	var target: float = _edge_target()
+	if target > _edge_water:
+		_set_edge_water(minf(_edge_water + dt * intensity / 8.0, target))
+	else:
+		_set_edge_water(maxf(_edge_water - dt / (seconds_to_dry * 1.5), target))
+
+
+func _set_edge_water(value: float) -> void:
+	if value == _edge_water:
+		return
+	_edge_water = value
+	for material: GlassMaterial in materials:
+		if material != null:
+			material.set_shader_parameter(&"edge_water", _edge_water)
+
+
+func _edge_target() -> float:
+	return clampf(intensity * 4.0, 0.0, 1.0) if _pull(critical_radius()).y > 0.0 else 0.0
 
 
 func _film_gone(dt: float) -> bool:
