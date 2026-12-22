@@ -119,7 +119,7 @@ Forests where distant trees become two triangles each.
 - Parallax inside the crown, matching shadows and self-shading
 - The demo draws 12,000 trees
 
-**Demos:** `experiments/vegetation_grass/demo/`: `grass_demo.tscn` (`F1`–`F4` style, `X` blast, `V` whirlwind) and
+**Demos:** `experiments/vegetation_grass/demo/`: `grass_demo.tscn` (`F1`–`F4` style, `G` quality, `X` blast, `V` whirlwind) and
 `forest_impostor_demo.tscn` (`G` debug views, `T` moving sun, `P` atlas). Right mouse and `WASD` fly in both.
 
 **Cost:** 1.6 to 3.7 ms of GPU time for the whole grass demo, 3.0 to 4.7 ms for the forest demo.

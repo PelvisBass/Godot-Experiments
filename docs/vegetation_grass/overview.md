@@ -67,8 +67,8 @@ Wind comes from the first node in the `wind_provider` group, see [weather](../we
 
 ## Demo
 
-`demo/grass_demo.tscn`: right mouse and WASD fly, `1`–`6` views, `F1`–`F4` styles, `F5`–`F8` quality, left click or
-`X` shockwave, `V` whirlwind, `C` contact shadows, `F9` shadow view.
+`demo/grass_demo.tscn`: right mouse and WASD fly, `1`–`6` views, `F1`–`F4` styles, `G` next quality tier, left click or
+`X` shockwave, `V` whirlwind, `C` contact shadows, `B` shadow view.
 
 ## Measured
 

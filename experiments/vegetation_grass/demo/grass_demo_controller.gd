@@ -1,7 +1,7 @@
 extends Node3D
 ## Grass demo.
 ## Free-fly camera (WASD + Q/E + Right-Mouse look), bookmarks (1-6), style presets (F1-F4),
-## quality tiers, live patrolling interactors, rolling boulders, whirlwind vortex & click shockwaves.
+## quality tiers (G), live patrolling interactors, rolling boulders, whirlwind vortex & click shockwaves.
 
 const MEADOW_GLB_PATH: String = "res://experiments/vegetation_grass/demo/assets/rolling_meadow.glb"
 const TERRAIN_SHADER_PATH: String = "res://experiments/vegetation_grass/system/shaders/meadow_terrain.gdshader"
@@ -467,11 +467,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F2: select_profile(1)
 			KEY_F3: select_profile(2)
 			KEY_F4: select_profile(3)
-			KEY_F5: set_quality_tier(0)
-			KEY_F6: set_quality_tier(1)
-			KEY_F7: set_quality_tier(2)
-			KEY_F8: set_quality_tier(3)
-			KEY_F9: _toggle_shadow_debug()
+			# Not F8 or F9: the editor keeps those for itself while the game runs.
+			KEY_G:
+				if grass_field != null:
+					set_quality_tier((grass_field.quality_tier + 1) % GrassField.QualityTier.size())
+			KEY_B: _toggle_shadow_debug()
 			KEY_C: _toggle_contact_shadows()
 			KEY_0: _set_wind_value(0.0)
 
