@@ -13,6 +13,7 @@ keeping of every experiment sits in its `system/` folder and can be copied into 
 | **Weather and wind** | One wind field and one weather state (10 presets) that the other experiments follow | `weather_demo` | [overview](weather/overview.md) |
 | **Volumetric clouds** | Ray-marched clouds from stratus to anvils that the camera can fly through | `volumetric_clouds_demo` | [overview](volumetric_clouds/overview.md) |
 | **Shader experiments** | Smaller single-shader effects. So far: retroreflective road signs, studs and clothing; tinted window glass with rain on it | `retroreflection_demo`, `glass_demo` | [index](shader_experiments/README.md), [retroreflection](shader_experiments/retroreflection.md), [glass and rain](shader_experiments/glass.md) |
+| **Active ragdoll** | Simulated characters that balance with torque-limited muscles, take catching steps, brace, grab railings, hold wounds and get up | `street_reactions_demo` | [overview](active_ragdoll/overview.md), [research and architecture](active_ragdoll/research_and_architecture.md) |
 
 Known problems are listed in the `TODO.md` of an experiment where there is one.
 
@@ -62,3 +63,5 @@ the rows cannot be added up. Conditions and more numbers are in the docs of each
 | Weather effects | the same in a blizzard | 0.4 / 0.7 / 1.3 / 2.8 ms |
 | Weather demo | clouds, grass, trees and rain in a storm | 5.4 ms |
 | Glass and rain | added by three wet windows and the rain on them (frame time) | 0.6 to 1.0 ms |
+
+The active ragdoll runs on the CPU: about 0.1 ms per character and physics tick, at 120 ticks per second.

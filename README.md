@@ -1,7 +1,7 @@
 # Godot 4.8 experiments
 
 Reusable game-tech prototypes for Godot 4.8: strand hair, simulated water, liquid in bottles, grass and forests,
-weather and volumetric clouds. Each one is a self-contained folder you can copy into your own project.
+weather, volumetric clouds and characters that keep their own balance. Each one is a self-contained folder you can copy into your own project.
 Free to use under the [MIT licence](LICENSE).
 
 <table>
@@ -20,6 +20,7 @@ Free to use under the [MIT licence](LICENSE).
   <tr>
     <td align="center"><a href="#retroreflection"><img src="docs/images/thumb_shaders.jpg" alt="Retroreflection"><br>Retroreflection</a></td>
     <td align="center"><a href="#glass-and-rain"><img src="docs/images/thumb_glass.jpg" alt="Glass and rain"><br>Glass and rain</a></td>
+    <td align="center"><a href="#active-ragdoll"><img src="docs/images/thumb_ragdoll.jpg" alt="Active ragdoll"><br>Active ragdoll</a></td>
   </tr>
 </table>
 
@@ -219,6 +220,25 @@ Window glass in any tint, and rain that behaves like water on it.
 **Cost:** 0.6 to 1.0 ms of frame time at 1080p for the windows and all the rain on them.
 
 **Docs:** [overview](docs/shader_experiments/glass.md)
+
+## Active ragdoll
+
+![A shove, stairs, a roof edge, a car, a crate and a shot in the leg](docs/images/active_ragdoll.jpg)
+
+Characters that are simulated all the time and stay on their feet with their own muscles, on Jolt Physics.
+
+- Torque-limited joints, balance by capture point, and catching steps in any direction
+- They brace when falling, hold a wound, grab a railing and get up again
+- No outside force while balancing or falling. Running and getting up use a capped helper force, shown on screen
+- Reads any humanoid animation as the pose to aim for
+
+**Demo:** `experiments/active_ragdoll/demo/street_reactions_demo.tscn`. `1`–`6` scenes, left click shoot, right click
+shove, `E` drag, `F` crate, `Tab` take over a character, `T` slow motion, `R` reset.
+
+**Cost:** about 0.1 ms of CPU time per character and physics tick. Needs 120 ticks per second.
+
+**Docs:** [overview](docs/active_ragdoll/overview.md) ·
+[research and architecture](docs/active_ragdoll/research_and_architecture.md)
 
 ---
 

@@ -9,6 +9,7 @@ come from other people and keep their own licences.
 | The other heads and the hand in the same folder | [Blender Studio Human Base Meshes](https://www.blender.org/download/demo-files/) v1.4.1 | CC0 |
 | `woodland_oak_island_tree_02_diff_1k.jpg` (also embedded in `woodland_oak.glb`) | [Island Tree 02](https://polyhaven.com/a/island_tree_02), Poly Haven (Rob Tuytel, Rico Cilliers) | CC0 |
 | `coastal_pine_fir_sapling_medium_branches_diff_1k.jpg` (also embedded in `coastal_pine.glb`) | [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium), Poly Haven (Rob Tuytel, Rico Cilliers) | CC0 |
+| `experiments/active_ragdoll/demo/assets/universal_mannequin.glb` (character and animations) | [Universal Animation Library](https://store.godotengine.org/asset/quaternius/universal-animation-library), Standard version, by Quaternius | CC0 |
 | `addons/godot_ai/` | Godot AI editor plugin, a development tool that no experiment needs | [MIT](addons/godot_ai/LICENSE) |
 
 The `system/` folder of every experiment contains no third-party assets, so it can be copied without carrying any of
