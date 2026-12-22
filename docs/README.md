@@ -19,8 +19,8 @@ Known problems are listed in the `TODO.md` of an experiment where there is one.
 
 ## Running a demo
 
-Open the project in Godot 4.8. **F5** starts the forest; for any other demo open
-`experiments/<name>/demo/<scene>.tscn` and press **F6**. Keys are listed on screen or in the experiment's docs.
+Open the project in Godot 4.8. **F5** starts the [menu](menu/overview.md), which leads to every demo in the table except
+`greybox`, a test scene. Any demo also runs on its own: open `experiments/<name>/demo/<scene>.tscn` and press **F6**. Keys are listed on screen or in the experiment's docs.
 
 ## Layout
 
@@ -28,6 +28,7 @@ Open the project in Godot 4.8. **F5** starts the forest; for any other demo open
 docs/<name>/                 architecture, integration, limitations, measurements
 experiments/<name>/system/   the portable module, with its shaders
 experiments/<name>/demo/     showcase scenes and their assets
+menu/                        the start screen; no experiment depends on it
 ```
 
 ## Taking a module into a game

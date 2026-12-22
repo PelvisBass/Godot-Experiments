@@ -28,7 +28,10 @@ Free to use under the [MIT licence](LICENSE).
 
 1. Clone the repository and open it in **Godot 4.8** (Forward+ renderer, Jolt physics).
 2. Let the first import finish.
-3. Press **F5** for the forest demo. For any other demo, open its scene and press **F6**.
+3. Press **F5** for the menu and pick a demo. In a demo, `Esc` pauses it and leads back. You can also open any demo's
+   scene and press **F6**.
+
+![The menu: a village in a storm fills the screen, with a row of demos below it](docs/images/menu.jpg)
 
 Tested on Linux with Vulkan on an RTX 5070. On Windows the project is set to Direct3D 12, which has not been tested.
 The modules use compute shaders, so the Compatibility renderer will not work.
