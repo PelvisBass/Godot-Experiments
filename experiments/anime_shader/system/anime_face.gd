@@ -19,6 +19,7 @@ var _front_in_bone: Vector3 = Vector3.BACK
 var _up_in_bone: Vector3 = Vector3.UP
 var _parts: Array[MeshInstance3D] = []
 var _left: float = 0.0
+var _sun: Vector3 = Vector3.ZERO
 
 
 func _process(delta: float) -> void:
@@ -29,11 +30,17 @@ func _process(delta: float) -> void:
 	var center: Vector3 = global_transform * offset
 	var up: Vector3 = (global_basis * _up_in_bone).normalized()
 	var ahead: Vector3 = (global_basis * _front_in_bone).normalized()
+	var meter: AnimeLightMeter = null
+	if not Engine.is_editor_hint():
+		meter = AnimeLightMeter.get_or_create(get_tree())
+	var sun: Vector3 = meter.sun_direction() if meter != null else Vector3.ZERO
+	_sun = sun if _sun == Vector3.ZERO else _sun.lerp(sun, 1.0 - exp(-8.0 * delta)) # one sun may replace another
 	for part: Variant in _parts: # may be freed already
 		if is_instance_valid(part):
 			(part as MeshInstance3D).set_instance_shader_parameter(&"face_center", center)
 			(part as MeshInstance3D).set_instance_shader_parameter(&"face_up", up)
 			(part as MeshInstance3D).set_instance_shader_parameter(&"face_front", ahead)
+			(part as MeshInstance3D).set_instance_shader_parameter(&"face_sun", _sun)
 
 
 ## The meshes that hang on the same skeleton.

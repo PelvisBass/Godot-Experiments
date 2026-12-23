@@ -1,20 +1,20 @@
 @tool
 class_name AnimeFaceMap
 extends Resource
-## Makes a face shadow map from drawings. Paint a few black and white pictures on the layout of the face texture, white
-## where the face is lit, for a light that moves from the front to the back on the character's left side. Put them in
-## here in that order and press the button. The result goes into `face_shadow_tex` of the face material, with
-## `face_shadow_mirrored` on.
+## Makes a face shadow map from drawings. Paint black and white pictures on the layout of the face texture, white where
+## the face is lit, for a light that moves from the front of the face around the character's left side to the back. Put
+## them in here in that order, evenly spaced, and press the button. The result goes into `face_shadow_tex` of the face
+## material, with `face_shadow_mirrored` on.
 ##
 ## Every spot gets the moment at which the edge of the shadow passes it, measured between the drawings by the distance
-## to their edges. So a few drawings are enough for a smooth movement. The lit part has to shrink from one to the next.
+## to their edges. The lit part has to shrink from one drawing to the next.
 
-## At least two, from light at 60 degrees off the front to light at 120 degrees. Closer to the front the whole face is
-## lit, further back all of it is dark.
+## From light straight ahead to light straight behind. Nine drawings are 22.5 degrees apart. Keep hard edges.
 @export var drawings: Array[Texture2D] = []
 ## Width and height of the finished map.
 @export_range(64, 1024, 1) var size: int = 512
-@export_global_file("*.png") var save_to: String = ""
+## An .exr keeps edges clean. A .png has too few steps for hard shadows.
+@export_global_file("*.exr", "*.png") var save_to: String = ""
 @export_tool_button("Make the map") var _button: Callable = make
 
 
@@ -26,7 +26,14 @@ func make() -> void:
 	if pictures.size() < 2 or save_to.is_empty():
 		push_warning("AnimeFaceMap: needs at least two drawings and a place to save to")
 		return
-	var error: Error = from_drawings(pictures, size).save_png(save_to)
+	var map: Image = from_drawings(pictures, size)
+	var error: Error = OK
+	if save_to.get_extension().to_lower() == "exr":
+		map.convert(Image.FORMAT_RH)
+		error = map.save_exr(save_to, true)
+	else:
+		map.convert(Image.FORMAT_L8)
+		error = map.save_png(save_to)
 	if error != OK:
 		push_error("AnimeFaceMap: could not save %s: %s" % [save_to, error_string(error)])
 		return
@@ -41,9 +48,10 @@ static func from_drawings(pictures: Array[Image], wide: int = 512) -> Image:
 	var fields: Array[PackedFloat32Array] = []
 	for picture: Image in pictures:
 		fields.append(_edge_distance(picture, wide))
+	_fill_blanks(fields)
 	var steps: float = float(pictures.size() - 1)
-	var bytes := PackedByteArray()
-	bytes.resize(wide * wide)
+	var values := PackedFloat32Array()
+	values.resize(wide * wide)
 	for i: int in wide * wide:
 		var value: float = 1.0
 		for k: int in fields.size():
@@ -55,8 +63,25 @@ static func from_drawings(pictures: Array[Image], wide: int = 512) -> Image:
 					var before: float = fields[k - 1][i]
 					value = (k - 1 + before / (before - here)) / steps
 				break
-		bytes[i] = roundi(value * 255.0)
-	return Image.create_from_data(wide, wide, false, Image.FORMAT_L8, bytes)
+		values[i] = value
+	return Image.create_from_data(wide, wide, false, Image.FORMAT_RF, values.to_byte_array())
+
+
+## A drawing that is all white or all black has no edge to measure from. The edge then enters at the spot furthest from
+## the one in the neighbouring drawing.
+static func _fill_blanks(fields: Array[PackedFloat32Array]) -> void:
+	for k: int in fields.size():
+		if absf(fields[k][0]) < 1e4:
+			continue
+		var white: bool = fields[k][0] > 0.0
+		var beside: PackedFloat32Array = fields[clampi(k + 1 if white else k - 1, 0, fields.size() - 1)]
+		if absf(beside[0]) >= 1e4:
+			continue
+		var most: float = 0.0
+		for value: float in beside:
+			most = maxf(most, -value if white else value)
+		for i: int in beside.size():
+			fields[k][i] = most + beside[i] if white else beside[i] - most
 
 
 ## Distance to the edge of the drawing in pixels, positive on the white side.

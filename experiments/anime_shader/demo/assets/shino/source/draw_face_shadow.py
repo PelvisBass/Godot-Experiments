@@ -1,33 +1,46 @@
-"""Draws the shadow shapes on Shino's face that face_shadow_map.tres turns into textures/face_shadow.png.
-White is lit, for light moving from 60 to 120 degrees off the front on the character's left. Needs numpy and Pillow."""
+"""Draws the shadow shapes on Shino's face that face_shadow_map.tres turns into textures/face_shadow.exr.
+White is lit. Seventeen drawings, for light from straight ahead (0 degrees) around her left side to straight behind (180).
+The edge is a meridian of the head, as on a ball. Needs numpy and Pillow."""
 import os
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SIZE, STEPS = 1024, 7
-v, u = np.mgrid[0:SIZE, 0:SIZE] / (SIZE - 1.0)
+SIZE, SCALE = 512, 4
+N = SIZE * SCALE
+v, u = np.mgrid[0:N, 0:N] / (N - 1.0)
+side = u - 0.5
+# Degrees around the head from the middle of the face, positive towards her left. Fitted to the model.
+around = 214.0 * side - 80.0 * side ** 3
+# Below the jaw the skin always lies in shadow, like the neck it runs into.
+jaw = v < 0.862 - 0.45 * side ** 2
 
 
-def bump(center_u, center_v, wide, high):
-    return np.exp(-((u - center_u) / wide) ** 2 - ((v - center_v) / high) ** 2)
+def shape(points, grow=1.0):
+    """A filled polygon with rounded corners, scaled around its middle."""
+    middle = np.mean(points, axis=0)
+    points = [tuple(((np.array(p) - middle) * grow + middle) * N) for p in points]
+    picture = Image.new("L", (N, N), 0)
+    if grow > 0.0:
+        ImageDraw.Draw(picture).polygon(points, fill=255)
+    return np.asarray(picture.filter(ImageFilter.GaussianBlur(0.006 * N))) > 127
 
 
-def row(center, high):
-    return np.exp(-((v - center) / high) ** 2)
+NOSE_DARK = [(0.4985, 0.632), (0.4985, 0.688), (0.460, 0.682)]                       # beside the nose, away from the light
+NOSE_LIT = [(0.5015, 0.628), (0.5015, 0.684), (0.526, 0.680)]                        # its flank towards the light
+CHEEK = [(0.268, 0.632), (0.330, 0.648), (0.400, 0.636), (0.392, 0.668), (0.345, 0.712), (0.300, 0.680)]  # below the far eye
 
-
-across = (u - 0.5) / 0.44                  # -1 at the right ear, 1 at the left one
-across += 0.16 * row(0.33, 0.14)           # the forehead catches light longer
-across -= 0.10 * row(0.52, 0.06)           # the eye sockets lose it earlier
-across += 0.12 * row(0.66, 0.07)           # cheeks
-across -= 0.35 * np.clip((v - 0.70) / 0.2, 0, 1)  # the chin turns away
-lit_until = 0.5 + 0.5 * across
-lit_until += 0.36 * bump(0.330, 0.640, 0.085, 0.055)   # the lit patch on the cheek that faces away
-lit_until -= 0.30 * bump(0.462, 0.615, 0.034, 0.095)   # the shadow the nose throws beside itself
-
-for i in range(STEPS):
-    limit = i / (STEPS - 1.0) * 0.98 + 0.01
-    picture = np.clip((lit_until - limit) * 120 + 0.5, 0, 1)
-    Image.fromarray((picture * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(
+for i in range(17):
+    angle = i * 11.25
+    lit = around > angle - 90.0
+    if angle <= 90.0:  # the patch stays lit after the edge has passed it
+        lit |= shape(CHEEK)
+    if 90.0 < angle < 160.0:
+        lit |= shape(NOSE_LIT, 1.0 - (angle - 90.0) / 100.0)
+    if angle > 0.0:
+        lit &= ~shape(NOSE_DARK, min(0.8, 0.4 + angle / 170.0))
+    lit &= jaw
+    if angle == 180.0:
+        lit[:] = False
+    Image.fromarray((lit * 255).astype(np.uint8)).resize((SIZE, SIZE), Image.BOX).save(
         os.path.join(HERE, "face_shadow_%d.png" % (i + 1)))

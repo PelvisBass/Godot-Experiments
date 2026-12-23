@@ -154,7 +154,8 @@ func _build_material(id: String) -> AnimeMaterial:
 				made.both_sides = value
 			"priority":
 				made.render_priority = int(value)
-			"outline_width", "outline_color", "outline_mask", "through_strength", "through_mask":
+			"outline_width", "outline_color", "outline_mask", "through_strength", "through_mask", \
+			"fringe_shadow", "takes_fringe_shadow":
 				made.set(key, value)
 			_:
 				made.set_shader_parameter(key, value)

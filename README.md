@@ -233,7 +233,7 @@ Cel shading for characters that stays clean under any number of lights.
 
 - Two shadow steps, outlines, rim light and painted hair shine
 - Painted face shadows that follow the light around the head, with a tool that makes the map from a few drawings
-- Eyes and brows that show through the hair
+- A drawn shadow of the fringe on the forehead, and eyes and brows that show through the hair
 - Works with every sun, spot and omni light. Lamps add up without burning out
 - Takes bounced and baked light from reflection probes, lightmaps, VoxelGI and SDFGI, with a ready-made quality switch
 - One button in the editor puts it on a whole model

@@ -5,6 +5,9 @@
 //   ANIME_COVER    face skin. Draws nothing, marks where the lids and the brow hide the eyeballs.
 //   ANIME_THROUGH  eyes and brows, painted over the hair.
 //   ANIME_VEIL     the hair once more, half transparent on top of them.
+// And two let the hair throw a drawn shadow on the face, before those:
+//   ANIME_FRINGE   hair, moved a little down and away from the sun. Draws nothing, marks the skin it lies in front of.
+//   ANIME_SHADED   face skin once more on those marks, with no light reaching it.
 //
 // The surface has a lit colour and two shadow colours. Every light picks between them with its own angle and cast
 // shadow. The results are joined with a screen blend, 1 - (1 - a)(1 - b), so the order of the lights does not matter
@@ -91,11 +94,16 @@ uniform float face_round : hint_range(0.0, 1.0) = 0.0;
 instance uniform vec3 face_center = vec3(0.0); // world space, written by AnimeFace
 instance uniform vec3 face_up = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 face_front = vec3(0.0); // zero as long as there is no AnimeFace
+instance uniform vec3 face_sun = vec3(0.0);   // towards the sun, zero if there is none
 /** Painted shape of the shadow on a face for light from every side. Red is for light from the character's left, green
  * for light from the right: the brighter, the longer a spot stays lit as the light moves back. Blue 1 keeps the
  * ordinary shading, for ears and neck. AnimeFaceMap makes such a map from drawings. Needs AnimeFace. */
 uniform sampler2D face_shadow_tex : filter_linear_mipmap, hint_default_transparent;
 uniform float face_shadow_strength : hint_range(0.0, 1.0) = 1.0;
+/** Angle between the front of the face and the light at which spots with the value 0 fall into shadow, in degrees. */
+uniform float face_shadow_from : hint_range(0.0, 180.0) = 0.0;
+/** The same for the value 1. */
+uniform float face_shadow_to : hint_range(0.0, 180.0) = 180.0;
 /** For maps that only hold light from the character's left, in red. The other side is read mirrored. */
 uniform bool face_shadow_mirrored = false;
 
@@ -116,6 +124,9 @@ uniform float outline_max_pixels = 2.5;   // keeps lines fine in a close-up, as 
 uniform sampler2D outline_tex : filter_linear_mipmap, hint_default_white;
 #endif
 
+#ifdef ANIME_FRINGE
+uniform float fringe_shadow = 0.012;
+#endif
 #ifdef ANIME_THROUGH
 uniform sampler2D through_tex : filter_linear_mipmap, hint_default_white;
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
@@ -133,12 +144,17 @@ varying vec3 v_normal;    // without the normal map, view space
 varying vec3 v_occlusion;
 
 float band(float value, float border, float blur) {
-	float width = max(blur, 0.012);
+	float width = max(blur, 0.004);
 	return clamp((value - border) / width + 0.5, 0.0, 1.0);
 }
 
 void vertex() {
 	UV = UV * uv_scale + uv_offset;
+#ifdef ANIME_FRINGE
+	vec3 left = cross(face_up, face_front);
+	vec3 shift = (-face_up - left * dot(face_sun, left)) * fringe_shadow;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * shift;
+#endif
 #ifdef ANIME_OUTLINE
 	// An orthographic view has the same scale at every distance. The matrix may be upside down, hence abs().
 	float away = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z, 0.001);
@@ -167,11 +183,14 @@ vec3 ambient_from(vec3 world) {
 
 #ifndef ANIME_OUTLINE
 // How much a painted face is turned to the light, on the same scale as the ordinary shading: 0.5 is the edge of the
-// shadow. Only the direction around the head counts. Light from straight above has none and gives a middle value.
+// shadow. Only the direction around the head counts. Light from straight above or below has none and counts as light
+// from the front.
 float face_facing(vec3 light) {
 	vec2 around = vec2(dot(light, v_face_left), dot(light, v_face_front));
-	around /= max(length(around), 0.6);
-	return around.y * 0.5 + mix(v_face_map.g, v_face_map.r, smoothstep(-0.2, 0.2, around.x)) * 0.5 + 0.25;
+	float flatness = length(around);
+	float angle = degrees(acos(clamp(around.y / max(flatness, 0.001), -1.0, 1.0))) * smoothstep(0.05, 0.6, flatness);
+	float lit_until = mix(v_face_map.g, v_face_map.r, smoothstep(-0.05, 0.05, around.x));
+	return 0.5 + (mix(face_shadow_from, face_shadow_to, lit_until) - angle) / 180.0;
 }
 
 // The colour the cel shadow gives to light from one direction, and in alpha how lit the spot is. `plain` and `bumped`
@@ -186,6 +205,9 @@ vec4 cel_shade(vec3 light, float plain, float bumped, float cast) {
 	}
 	facing *= v_occlusion.r;
 	facing_deep *= v_occlusion.g;
+#ifdef ANIME_SHADED
+	facing = min(facing, shade_border - edge_width - max(shade_blur, 0.004)); // just inside the first shadow
+#endif
 
 	// Each step is worked out in full light and in full cast shadow, then blended by the shadow map. Putting the
 	// shadow map through the hard step instead would cut its soft edge into stairs.
@@ -209,7 +231,7 @@ vec4 cel_shade(vec3 light, float plain, float bumped, float cast) {
 float shows_through(vec3 vertex, vec3 view, vec3 center, vec2 screen, mat4 to_view) {
 	vec4 hair = to_view * vec4(screen * 2.0 - 1.0, textureLod(depth_texture, screen, 0.0).r, 1.0);
 	float gap = hair.z / hair.w - vertex.z;
-	float near = smoothstep(THROUGH_REACH, THROUGH_REACH * 0.7, gap);
+	float near = gap < 0.001 ? 0.0 : smoothstep(THROUGH_REACH, THROUGH_REACH * 0.7, gap); // 0: already in plain view
 	return near * (dot(face_front, face_front) > 0.5 ? smoothstep(0.0, 0.3, dot(normalize(vertex - center), view)) : 1.0);
 }
 #endif
@@ -224,7 +246,7 @@ void fragment() {
 	ALPHA = base.a * texture(alpha_tex, UV).r;
 #endif
 #ifdef ANIME_CUTOUT
-#if defined(ANIME_COVER) || defined(ANIME_THROUGH) || defined(ANIME_VEIL)
+#if defined(ANIME_COVER) || defined(ANIME_THROUGH) || defined(ANIME_VEIL) || defined(ANIME_FRINGE) || defined(ANIME_SHADED)
 	if (ALPHA < alpha_cutoff) {
 		discard;
 	}
@@ -233,8 +255,11 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
 #endif
 #endif
-#ifdef ANIME_COVER
+#if defined(ANIME_COVER) || defined(ANIME_FRINGE)
 	ALPHA = 0.0;
+#endif
+#if defined(ANIME_SHADED) && !defined(ANIME_CUTOUT)
+	ALPHA = 1.0;
 #endif
 #ifdef ANIME_THROUGH
 	float through = shows_through(VERTEX, VIEW, (VIEW_MATRIX * vec4(face_center, 1.0)).xyz, SCREEN_UV, INV_PROJECTION_MATRIX);
@@ -302,6 +327,9 @@ void fragment() {
 #endif
 	}
 	ambient = max(fit(grey_down(ambient) * ambient_strength / light_limit), vec3(light_minimum));
+#ifdef ANIME_SHADED
+	ambient *= shade_color; // so that the fringe also shades a face that no lamp reaches
+#endif
 	ALBEDO = base.rgb * (1.0 - ambient);
 	EMISSION = base.rgb * ambient * light_limit;
 #ifndef ANIME_OUTLINE
@@ -330,10 +358,12 @@ void light() {
 	vec3 sum = DIFFUSE_LIGHT / light_limit;
 	DIFFUSE_LIGHT = (sum + add - sum * add) * light_limit;
 
+#ifndef ANIME_SHADED
 	if (rim_strength > 0.0) {
 		float edge = 1.0 - clamp(dot(v_normal, VIEW), 0.0, 1.0);
 		float side = smoothstep(-0.35, 0.25, plain) * smoothstep(0.5, -0.3, dot(LIGHT, VIEW));
 		SPECULAR_LIGHT += fit(color * reach) * rim_color * band(edge, 1.0 - rim_width, rim_blur) * side * cast * rim_strength * v_rim_mask;
 	}
+#endif
 #endif
 }

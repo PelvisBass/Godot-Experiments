@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dltpkejv0al7x"
-path="res://.godot/imported/face_shadow.png-a82e6edbffbe86d3dbb1b8cefa9c5802.ctex"
+uid="uid://do8kxsn7qref0"
+path="res://.godot/imported/face_shadow_16.png-397175e690307b7e9c986980fbdecd1d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://experiments/anime_shader/demo/assets/shino/textures/face_shadow.png"
-dest_files=["res://.godot/imported/face_shadow.png-a82e6edbffbe86d3dbb1b8cefa9c5802.ctex"]
+source_file="res://experiments/anime_shader/demo/assets/shino/source/face_shadow_16.png"
+dest_files=["res://.godot/imported/face_shadow_16.png-397175e690307b7e9c986980fbdecd1d.ctex"]
 
 [params]
 
@@ -22,9 +22,9 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=2
+compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

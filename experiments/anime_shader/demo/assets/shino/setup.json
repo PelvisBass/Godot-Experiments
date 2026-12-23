@@ -886,12 +886,12 @@
    "surface": "opaque",
    "albedo_tex": "facemouth_00.png",
    "shade_color": [
-    1,
-    0.8,
-    0.76
+    0.9,
+    0.755,
+    0.735
    ],
    "shade_border": 0.42,
-   "shade_blur": 0.08,
+   "shade_blur": 0.012,
    "deep_color": [
     0.95,
     0.86,
@@ -903,21 +903,25 @@
     0.72,
     0.68
    ],
-   "edge_width": 0.05,
+   "edge_width": 0,
    "shade_receive": 0,
-   "deep_receive": 0
+   "deep_receive": 0,
+   "deep_strength": 0
   },
   "F00_000_00_EyeWhite_00_EYE": {
    "surface": "opaque",
    "albedo_tex": "eyewhite_00.png",
    "shade_color": [
-    1,
-    1,
-    1
+    0.8,
+    0.78,
+    0.86
    ],
    "deep_strength": 0,
    "edge_width": 0,
-   "through": "eyes"
+   "through": "eyes",
+   "shade_blur": 0.012,
+   "shade_receive": 0,
+   "face_round": 1
   },
   "F00_000_00_FaceEyeline_00_FACE": {
    "surface": "blend",
@@ -989,14 +993,17 @@
    "surface": "cutout",
    "albedo_tex": "eyeiris_00.png",
    "shade_color": [
-    1,
-    1,
-    1
+    0.86,
+    0.84,
+    0.92
    ],
    "deep_strength": 0,
    "edge_width": 0,
    "alpha_cutoff": 0.5,
-   "through": "eyes"
+   "through": "eyes",
+   "shade_blur": 0.012,
+   "shade_receive": 0,
+   "face_round": 1
   },
   "F00_000_00_EyeHighlight_00_EYE": {
    "surface": "blend",
@@ -1017,12 +1024,12 @@
    "albedo_tex": "face_00.png",
    "normal_tex": "face_nml.png",
    "shade_color": [
-    1,
-    0.8,
-    0.76
+    0.9,
+    0.755,
+    0.735
    ],
-   "shade_border": 0.4,
-   "shade_blur": 0.03,
+   "shade_border": 0.5,
+   "shade_blur": 0.006,
    "deep_color": [
     0.95,
     0.86,
@@ -1034,7 +1041,7 @@
     0.72,
     0.68
    ],
-   "edge_width": 0.018,
+   "edge_width": 0,
    "outline_width": 0.0016,
    "outline_color": [
     0.62,
@@ -1046,10 +1053,11 @@
    "face_round": 0.9,
    "shade_receive": 0,
    "deep_receive": 0,
-   "face_shadow_tex": "face_shadow.png",
+   "face_shadow_tex": "face_shadow.exr",
    "face_shadow_mirrored": true,
    "through": "face_skin",
-   "deep_strength": 0.5
+   "deep_strength": 0,
+   "takes_fringe_shadow": true
   },
   "F00_000_00_EyeExtra_01_EYE": {
    "surface": "blend",
@@ -1069,12 +1077,12 @@
    "albedo_tex": "body_00.png",
    "normal_tex": "body_nml.png",
    "shade_color": [
-    1,
-    0.8,
-    0.76
+    0.9,
+    0.755,
+    0.735
    ],
-   "shade_border": 0.42,
-   "shade_blur": 0.08,
+   "shade_border": 0.46,
+   "shade_blur": 0.012,
    "deep_color": [
     0.95,
     0.86,
@@ -1086,7 +1094,7 @@
     0.72,
     0.68
    ],
-   "edge_width": 0.05,
+   "edge_width": 0,
    "alpha_cutoff": 0.5,
    "outline_width": 0.0016,
    "outline_color": [
@@ -1094,7 +1102,8 @@
     0.36,
     0.34
    ],
-   "rim_strength": 0.55
+   "rim_strength": 0.55,
+   "deep_strength": 0
   },
   "F00_001_01_Tops_01_CLOTH": {
    "surface": "cutout",
@@ -1229,7 +1238,8 @@
     1
    ],
    "rim_strength": 0.6,
-   "through": "hair"
+   "through": "hair",
+   "fringe_shadow": 0.012
   },
   "F00_000_Hair_00_HAIR_01": {
    "surface": "cutout",
@@ -1276,7 +1286,8 @@
     0.95
    ],
    "shine_strength": 0.75,
-   "through": "hair"
+   "through": "hair",
+   "fringe_shadow": 0.012
   },
   "F00_000_Hair_00_HAIR_02": {
    "surface": "cutout",
@@ -1317,7 +1328,8 @@
     0.95
    ],
    "shine_strength": 0.75,
-   "through": "hair"
+   "through": "hair",
+   "fringe_shadow": 0.012
   }
  }
 }

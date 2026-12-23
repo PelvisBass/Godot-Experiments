@@ -42,6 +42,7 @@ var _fresh: PackedInt64Array = []
 var _lightmaps: Dictionary[int, LightmapGIData] = {} # by instance id of the LightmapGI
 var _baked: Dictionary[int, bool] = {}               # meshes with a lightmap of their own
 var _worlds: Dictionary[int, bool] = {}
+var _suns: PackedInt64Array = []
 var _check_all: bool = false
 var _added: int = 0 # meters made so far
 
@@ -152,6 +153,22 @@ func _note(node: Node) -> void:
 			_lightmaps[id] = null
 	elif node is WorldEnvironment:
 		_worlds[id] = true
+	elif node is DirectionalLight3D and not _suns.has(id):
+		_suns.append(id)
+
+
+## The direction towards the brightest sun, or zero.
+func sun_direction() -> Vector3:
+	var best: float = 0.0
+	var found := Vector3.ZERO
+	for i: int in range(_suns.size() - 1, -1, -1):
+		var sun: DirectionalLight3D = instance_from_id(_suns[i]) as DirectionalLight3D
+		if sun == null:
+			_suns.remove_at(i)
+		elif sun.is_visible_in_tree() and sun.light_energy * sun.light_color.get_luminance() > best and sun.sky_mode != DirectionalLight3D.SKY_MODE_SKY_ONLY:
+			best = sun.light_energy * sun.light_color.get_luminance()
+			found = sun.global_basis.z.normalized()
+	return found
 
 
 func _check_shapes() -> void:

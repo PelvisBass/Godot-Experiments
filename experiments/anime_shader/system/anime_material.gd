@@ -54,10 +54,25 @@ enum Through { NONE, HAIR, FACE_SKIN, EYES, BROWS }
 		through_mask = value
 		refresh_outline()
 
-# Stencil values. The face skin lowers the mark of the hair, so eyeballs only pass where no skin lies over them.
-const MARK_HAIR: int = 255
-const MARK_EYES: int = 254
-const MARK_SKIN: int = 253
+## On hair: lets it throw a drawn shadow on the face, this many metres long. 0 for none. The face skin has to have
+## `takes_fringe_shadow` on. Unlike a real cast shadow it has clean edges and the same shape under every light.
+@export_range(0.0, 0.05, 0.001) var fringe_shadow: float = 0.0:
+	set(value):
+		fringe_shadow = value
+		refresh_outline()
+## On face skin: shows the shadow of hair that has `fringe_shadow`.
+@export var takes_fringe_shadow: bool = false:
+	set(value):
+		takes_fringe_shadow = value
+		_pick_shader()
+
+# Stencil values, in the order in which one may replace the other: the shadow of the fringe only falls on the face, and
+# eyeballs only show through hair where no skin lies over them.
+const MARK_FACE: int = 255
+const MARK_FRINGE: int = 254
+const MARK_HAIR: int = 253
+const MARK_EYES: int = 252
+const MARK_SKIN: int = 251
 
 const OUTLINE_SHARES: Array[StringName] = [
 	&"albedo", &"albedo_tex", &"uv_scale", &"uv_offset", &"vertex_colors", &"alpha_tex", &"alpha_cutoff", &"light_limit", &"light_minimum", &"light_greyness",
@@ -69,12 +84,13 @@ const OUTLINE_SHARES: Array[StringName] = [
 const OWN: Array[StringName] = [
 	&"albedo", &"albedo_tex", &"alpha_tex", &"alpha_cutoff", &"normal_tex", &"normal_strength", &"occlusion_tex", &"rim_tex",
 	&"shine_tex", &"shine_strength", &"glow_tex", &"glow_color", &"face_round",
-	&"face_shadow_tex", &"face_shadow_strength", &"face_shadow_mirrored", &"uv_scale", &"uv_offset", &"vertex_colors",
+	&"face_shadow_tex", &"face_shadow_strength", &"face_shadow_mirrored", &"face_shadow_from", &"face_shadow_to", &"uv_scale", &"uv_offset", &"vertex_colors",
 	&"anime_light",
 ]
 
 var _line: ShaderMaterial = null
 var _again: ShaderMaterial = null # the pass for eyes through hair
+var _fringe: ShaderMaterial = null # the pass for the shadow of the hair on the face
 
 static var _shaders: Dictionary[String, Shader] = {}
 static var _uniforms: Array[StringName] = []
@@ -160,6 +176,12 @@ static func _shaded(source: BaseMaterial3D, look: AnimeMaterial, line_width: flo
 			count += 1
 		if fresh.resource_name.to_lower().contains("face"):
 			fresh.set_shader_parameter(&"face_round", 1.0)
+			fresh.set_shader_parameter(&"shade_receive", 0.0) # hair and nose would throw ragged shadows
+		if fresh.resource_name.to_lower().contains("skin") or guess_through(fresh.resource_name) == Through.FACE_SKIN:
+			fresh.set_shader_parameter(&"shade_color", Color(0.9, 0.755, 0.735))
+			fresh.set_shader_parameter(&"shade_blur", 0.012)
+			fresh.set_shader_parameter(&"deep_strength", 0.0)
+			fresh.set_shader_parameter(&"edge_width", 0.0)
 		fresh.outline_width = line_width
 		if look != null:
 			fresh.copy_look(look)
@@ -187,7 +209,8 @@ func refresh_outline() -> void:
 	while theirs != null and theirs.has_meta(&"anime_outline"):
 		theirs = theirs.next_pass
 	_again = _through_pass(theirs)
-	var after: Material = _again if _again != null else theirs
+	_fringe = _fringe_pass(_again if _again != null else theirs)
+	var after: Material = _fringe if _fringe != null else _again if _again != null else theirs
 	if outline_width <= 0.0 or surface == Surface.BLEND:
 		_line = null
 	else:
@@ -235,12 +258,32 @@ func _through_pass(after: Material) -> ShaderMaterial:
 	return made
 
 
+func _fringe_pass(after: Material) -> ShaderMaterial:
+	if surface == Surface.BLEND or not (takes_fringe_shadow or fringe_shadow > 0.0):
+		return null
+	var made: ShaderMaterial = _fringe if _fringe != null else _own_pass()
+	var modes := PackedStringArray(["cull_disabled" if both_sides else "cull_back", "blend_mix", "depth_draw_never"])
+	var defines: String = "#define ANIME_CUTOUT\n" if surface == Surface.CUTOUT else ""
+	if takes_fringe_shadow:
+		made.shader = _shader(modes, defines + "#define ANIME_SHADED\n", "read, compare_equal, %d" % MARK_FRINGE)
+		made.render_priority = -124
+	else:
+		modes.append("unshaded")
+		made.shader = _shader(modes, defines + "#define ANIME_FRINGE\n", "read, write, compare_less, %d" % MARK_FRINGE)
+		made.set_shader_parameter(&"fringe_shadow", fringe_shadow)
+		made.render_priority = -126
+	made.next_pass = after
+	return made
+
+
 ## Passes on what has changed. AnimeLightMeter calls this now and then.
 func sync_outline() -> void:
 	if _line != null:
 		_share(_line, OUTLINE_SHARES)
 	if _again != null:
 		_share(_again, _uniforms_of(shader))
+	if _fringe != null:
+		_share(_fringe, _uniforms_of(shader))
 
 
 func _share(with: ShaderMaterial, ids: Array[StringName]) -> void:
@@ -258,7 +301,7 @@ static func _uniforms_of(from: Shader) -> Array[StringName]:
 
 
 func _set(property: StringName, _value: Variant) -> bool:
-	if (_line != null or _again != null) and property.begins_with("shader_parameter/"):
+	if (_line != null or _again != null or _fringe != null) and property.begins_with("shader_parameter/"):
 		sync_outline.call_deferred()
 	return false
 
@@ -282,7 +325,8 @@ func _pick_shader() -> void:
 			defines = "#define ANIME_BLEND\n"
 			modes.append("blend_mix")
 			modes.append("depth_draw_opaque")
-	shader = _shader(modes, defines, "write, %d" % MARK_HAIR if through == Through.HAIR and surface != Surface.BLEND else "")
+	var mark: int = MARK_HAIR if through == Through.HAIR else MARK_FACE if takes_fringe_shadow else 0
+	shader = _shader(modes, defines, "write, %d" % mark if mark > 0 and surface != Surface.BLEND else "")
 	refresh_outline()
 
 

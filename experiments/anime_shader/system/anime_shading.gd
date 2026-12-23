@@ -19,6 +19,13 @@ extends Node
 @export_tool_button("Shade the model") var _shade_button: Callable = shade
 @export_tool_button("Give the look to every material") var _look_button: Callable = give_look
 @export_tool_button("Back to the ordinary materials") var _restore_button: Callable = restore
+## Length of the drawn shadow the hair throws on the face, in metres. 0 for none. Needs materials with "hair" and "face" in
+## their names. Otherwise set `fringe_shadow` and `takes_fringe_shadow` on the materials.
+@export_range(0.0, 0.05, 0.001) var fringe_shadow: float = 0.012:
+	set(value):
+		fringe_shadow = value
+		if is_node_ready():
+			_set_fringe()
 ## Lets eyes and brows show through the hair, 0 for not at all. Finds hair, eyes, brows and face skin by the names of the
 ## materials. Where a name says nothing, set `through` on the material itself.
 @export_range(0.0, 1.0) var eyes_through_hair: float = 0.0:
@@ -57,11 +64,26 @@ func shade() -> Dictionary[String, AnimeMaterial]:
 		return {}
 	_open_for_changes(target)
 	var made: Dictionary[String, AnimeMaterial] = AnimeMaterial.shade(target, look, outline_width)
+	_set_fringe()
 	if eyes_through_hair > 0.0:
 		_show_eyes()
 	_place_face()
 	print("Anime shader: %d new materials on %s" % [made.size(), target.name])
 	return made
+
+
+func _set_fringe() -> void:
+	for part: MeshInstance3D in _parts():
+		for i: int in part.get_surface_override_material_count():
+			var material: AnimeMaterial = part.get_active_material(i) as AnimeMaterial
+			if material == null:
+				continue
+			match AnimeMaterial.guess_through(material.resource_name):
+				AnimeMaterial.Through.HAIR:
+					material.fringe_shadow = fringe_shadow
+				AnimeMaterial.Through.FACE_SKIN:
+					material.takes_fringe_shadow = fringe_shadow > 0.0
+	_changed()
 
 
 func _show_eyes() -> void:
