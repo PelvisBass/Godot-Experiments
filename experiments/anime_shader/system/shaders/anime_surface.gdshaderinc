@@ -81,6 +81,29 @@ uniform float rim_width : hint_range(0.0, 1.0) = 0.30;
 uniform float rim_blur : hint_range(0.0, 1.0) = 0.12;
 uniform sampler2D rim_tex : filter_linear_mipmap_anisotropic, hint_default_white;
 
+/** On hair: keeps this light to the outside of the head instead of every strand. Needs AnimeFace. */
+uniform float rim_round : hint_range(0.0, 1.0) = 0.0;
+
+group_uniforms gloss;
+/** A clean-edged highlight that every lamp throws, for leather, metal and lacquer. */
+uniform vec3 gloss_color : source_color = vec3(1.0);
+uniform float gloss_strength : hint_range(0.0, 2.0) = 0.0;
+uniform float gloss_size : hint_range(0.0, 1.0) = 0.25;
+uniform float gloss_blur : hint_range(0.0, 1.0) = 0.1;
+/** Red says where it shines. */
+uniform sampler2D gloss_tex : filter_linear_mipmap_anisotropic, hint_default_white;
+
+group_uniforms matcap;
+/** A picture of a ball that is laid over the shape as the camera sees it, for metal, satin or glassy eyes. It is lit
+ * like the surface. */
+uniform sampler2D matcap_tex : source_color, filter_linear, repeat_disable, hint_default_black;
+uniform vec3 matcap_color : source_color = vec3(1.0);
+uniform float matcap_strength : hint_range(0.0, 1.0) = 0.0;
+/** Off adds the picture, on multiplies with it. */
+uniform bool matcap_multiply = false;
+/** Red says where it lies. */
+uniform sampler2D matcap_mask : filter_linear_mipmap_anisotropic, hint_default_white;
+
 group_uniforms shine;
 /** A painted highlight, for hair: white where it shines. It is lit like the surface and slides a little with the view. */
 uniform vec3 shine_color : source_color = vec3(1.0);
@@ -118,6 +141,11 @@ group_uniforms glow;
 uniform vec3 glow_color : source_color = vec3(0.0);
 uniform float glow_strength : hint_range(0.0, 16.0) = 1.0;
 uniform sampler2D glow_tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
+
+group_uniforms fade;
+/** The surface dissolves when the camera comes closer than this, in metres. Needs `can_fade`. */
+uniform float fade_near : hint_range(0.0, 5.0) = 0.0;
+instance uniform float fade_out : hint_range(0.0, 1.0) = 0.0; // 1 is gone, see AnimeMaterial.fade()
 group_uniforms;
 
 #ifdef ANIME_OUTLINE
@@ -133,16 +161,19 @@ uniform sampler2D outline_tex : filter_linear_mipmap, hint_default_white;
 #ifdef ANIME_FRINGE
 uniform float fringe_shadow = 0.012;
 #endif
+#if defined(ANIME_THROUGH) || defined(ANIME_FRINGE)
+uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
+const float THROUGH_REACH = 0.15; // metres of hair and air that eyes show through and the shadow of the fringe falls
+#endif
 #ifdef ANIME_THROUGH
 uniform sampler2D through_tex : filter_linear_mipmap, hint_default_white;
-uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
-const float THROUGH_REACH = 0.15; // metres of hair and air that eyes show through
 #endif
 #ifdef ANIME_VEIL
 uniform float through_strength : hint_range(0.0, 1.0) = 0.6;
 #endif
 
 varying float v_rim_mask;
+varying float v_gloss_mask;
 varying vec3 v_face_map;   // lit from the left, lit from the right, how much the map counts
 varying vec3 v_point;
 varying vec3 v_face_front; // view space
@@ -166,8 +197,12 @@ void vertex() {
 	// An orthographic view has the same scale at every distance. The matrix may be upside down, hence abs().
 	float away = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z, 0.001);
 	float pixel = 2.0 * away / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-	float width = min(outline_width, outline_max_pixels * pixel) * textureLod(outline_tex, UV, 0.0).r;
-	VERTEX += normalize(NORMAL) * (IN_SHADOW_PASS ? 0.0 : width);
+	float width = min(outline_width, outline_max_pixels * max(VIEWPORT_SIZE.y / 1080.0, 1.0) * pixel) * textureLod(outline_tex, UV, 0.0).r;
+	vec3 outwards = normalize(NORMAL);
+	if (abs(CUSTOM0.w - 7.25) < 0.01) { // from AnimeOutlineMesh: the direction without hard edges
+		outwards = normalize(TANGENT * CUSTOM0.x + BINORMAL * CUSTOM0.y + NORMAL * CUSTOM0.z);
+	}
+	VERTEX += outwards * (IN_SHADOW_PASS ? 0.0 : width);
 #endif
 }
 
@@ -279,7 +314,26 @@ float shows_through(vec3 vertex, vec3 view, vec3 center, vec2 screen, mat4 to_vi
 }
 #endif
 
+#ifdef ANIME_FADE
+// Leaves out a growing share of the pixels in a fine even pattern, so that the surface stays in the opaque pass.
+bool faded(vec3 vertex, vec2 pixel) {
+	float gone = max(fade_out, fade_near > 0.0 ? 1.0 - smoothstep(fade_near * 0.4, fade_near, length(vertex)) : 0.0);
+	return gone > 0.0 && fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715)))) < gone * 1.001;
+}
+#endif
+
 void fragment() {
+#ifdef ANIME_FADE
+	if (faded(IN_SHADOW_PASS ? vec3(1e6) : VERTEX, FRAGCOORD.xy)) {
+		discard;
+	}
+#endif
+#ifdef ANIME_FRINGE
+	vec4 skin = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_texture, SCREEN_UV, 0.0).r, 1.0);
+	if (VERTEX.z - skin.z / skin.w > THROUGH_REACH) {
+		discard; // somebody else's face further back
+	}
+#endif
 	vec4 base = texture(albedo_tex, UV) * albedo;
 	if (vertex_colors) {
 		base *= COLOR;
@@ -348,9 +402,31 @@ void fragment() {
 	}
 #endif
 	v_rim_mask = texture(rim_tex, UV).r;
+#ifndef ANIME_OUTLINE
+	v_gloss_mask = texture(gloss_tex, UV).r;
+	if (rim_strength > 0.0) {
+		// Where the shape turns away within a pixel or two, on thin strands, the light would break into dashes.
+		v_rim_mask *= 1.0 - smoothstep(0.06, 0.2, fwidth(dot(NORMAL, VIEW)));
+		if (rim_round > 0.0 && dot(face_front, face_front) > 0.5) {
+			vec3 up = normalize((VIEW_MATRIX * vec4(face_up, 0.0)).xyz);
+			vec3 ball = VERTEX - (VIEW_MATRIX * vec4(face_center, 1.0)).xyz;
+			ball -= up * min(dot(ball, up), 0.0); // a ball above, a column below, for long hair
+			v_rim_mask *= mix(1.0, smoothstep(0.6, 0.3, dot(normalize(ball), VIEW)), rim_round);
+		}
+	}
+#endif
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_strength;
 	v_occlusion = mix(vec3(1.0), texture(occlusion_tex, UV).rgb, occlusion_strength);
+#ifndef ANIME_OUTLINE
+	if (matcap_strength > 0.0) {
+		vec3 across = normalize(vec3(VIEW.z, 0.0, -VIEW.x));
+		vec2 spot = vec2(dot(across, NORMAL), -dot(cross(VIEW, across), NORMAL)) * 0.495 + 0.5;
+		vec3 ball_color = texture(matcap_tex, spot).rgb * matcap_color;
+		float much = matcap_strength * texture(matcap_mask, UV).r;
+		base.rgb = matcap_multiply ? base.rgb * mix(vec3(1.0), ball_color, much) : min(base.rgb + ball_color * much, vec3(1.0));
+	}
+#endif
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
@@ -404,6 +480,12 @@ void light() {
 	DIFFUSE_LIGHT = (sum + add - sum * add) * light_limit;
 
 #ifndef ANIME_SHADED
+	if (gloss_strength > 0.0) {
+		float mirror = dot(NORMAL, normalize(LIGHT + VIEW));
+		float border = cos(gloss_size * 0.8);
+		float spot = clamp((mirror - border) / max(gloss_blur * (1.0 - border), 0.0005) + 0.5, 0.0, 1.0);
+		SPECULAR_LIGHT += fit(color * reach) * gloss_color * spot * cast * cel.a * gloss_strength * v_gloss_mask;
+	}
 	if (rim_strength > 0.0) {
 		float edge = 1.0 - clamp(dot(v_normal, VIEW), 0.0, 1.0);
 		float side = smoothstep(-0.35, 0.25, plain) * smoothstep(0.5, -0.3, dot(LIGHT, VIEW));

@@ -17,6 +17,7 @@ var _setup: Dictionary = {}
 var _springs: SpringBoneSimulator3D = null
 var _time: float = 0.0
 var _rest: Dictionary[int, Quaternion] = {}
+static var _closed: Dictionary[Mesh, ArrayMesh] = {} # meshes prepared for outlines, by the one they were made from
 var _moods: Array[Array] = [] # mesh, shape index, weight
 var _blink: Array[Array] = []
 var _until_blink: float = 1.5
@@ -113,6 +114,10 @@ func _process(delta: float) -> void:
 
 func _dress(part: MeshInstance3D) -> void:
 	_parts.append(part)
+	if not _closed.has(part.mesh):
+		_closed[part.mesh] = AnimeOutlineMesh.close_gaps(part.mesh)
+	if _closed[part.mesh] != null:
+		part.mesh = _closed[part.mesh]
 	part.layers = 1 << 18 # the weather keeps lying snow and drips off this layer
 	for i: int in part.mesh.get_surface_count():
 		var original: Material = part.mesh.surface_get_material(i)

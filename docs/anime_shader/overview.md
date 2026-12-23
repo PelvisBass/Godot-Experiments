@@ -19,9 +19,12 @@ code was taken from it). It is a normal lit Godot material: every sun, spot and 
 | Ambient light | Sky, reflection probes, lightmaps, VoxelGI and SDFGI, added inside the same limit. Light that comes from one side draws a cel shadow (`ambient_shade`) |
 | Face | `face_round` lights the face like a smooth ball. The nose and fringe throw no ragged shadows. A painted map can draw the shadow instead, shape by shape. The hair throws a drawn shadow on the forehead |
 | Eyes through hair | Eyes, lashes and brows can show through the hair in front of them |
-| Rim | A band of light on edges that a lamp hits from behind or the side. It respects shadows |
+| Rim | A band of light on edges that a lamp hits from behind or the side. It respects shadows. On hair, `rim_round` keeps it to the outside of the head instead of every strand |
+| Gloss | A clean-edged highlight from every lamp, for leather, metal and lacquer |
+| Matcap | A picture of a ball laid over the shape as the camera sees it, added or multiplied |
 | Hair shine | A painted highlight that is lit like the hair and slides a little with the view |
-| Outline | A second, slightly larger pass in the surface colour. Width in metres, with a limit in pixels for close-ups |
+| Outline | A second, slightly larger pass in the surface colour. Width in metres, with a limit in pixels for close-ups that grows with the resolution above 1080p |
+| Fading | Dissolves in a fine pattern near the camera or on command, and stays in the opaque pass |
 
 These are drawn effects, not a simulation of skin or hair.
 
@@ -41,7 +44,7 @@ a [breakdown of Genshin Impact's character shader](https://adrianmendez.artstati
 `fringe_shadow` in `AnimeShading` is on by default, 12 mm long. By hand: `fringe_shadow` on the hair and
 `takes_fringe_shadow` on the face skin. The hair marks the skin a little below itself and away from the sun, and the skin is
 drawn once more there in its shadow colour. It is not a cast shadow, so its shape does not depend on the angle of the
-light. It needs hair and face with the surface *Opaque* or *Cutout*. Turn `shade_receive` of the face down to 0, or the
+light. It reaches 15 cm, so hair does not shade the face of somebody further back. It needs hair and face with the surface *Opaque* or *Cutout*. Turn `shade_receive` of the face down to 0, or the
 real shadow of the hair falls on top. **Shade the model** does that.
 
 ### Painted face shadows
@@ -78,6 +81,7 @@ the skin). `through_strength` of the hair says how clearly they show.
 
 - It works with stencil marks and extra passes: the skin marks what the lids cover, eyes and brows are painted over the hair,
   and the hair is drawn once more on top, half transparent. Its outline stays in front.
+- With `eyes_through_hair` at 0, roles you set by hand stay as they are.
 - Eyes only show on the side of the head that faces the camera and through at most 15 cm, so not from behind and not through
   somebody else's hair further in front.
 - Some avatars have one material for the whole face. Set it to *Brows* and give it a `through_mask` that is white on brows and
@@ -124,8 +128,12 @@ out scripts that are only used by class name, so select every file of the folder
 3. Click a mesh, open one of its materials under *Surface Material Override* and change *Shader Parameters*. Hover over a
    name to read what it does. Save the scene.
 
+4. Press **Close the gaps in outlines** if the model has hard edges, and for most hair. Lines that broke at corners become
+   whole. It saves copies of the meshes next to the scene. After changing the model file, press it again.
+
 To tune once and use everywhere: save a material you like as a file, put it into `look` and press **Give the look to every
-material**. Colours, textures and `face_round` stay as they are. **Back to the ordinary materials** takes it all off again.
+material**. Colours, textures, gloss, matcap and the shadow edges of faces stay as they are. **Back to the ordinary
+materials** takes it all off again, the mesh copies too. The copied files stay in the folder until you delete them.
 
 ### On a whole model, from a script
 
@@ -133,6 +141,9 @@ material**. Colours, textures and `face_round` stay as they are. **Back to the o
 var materials := AnimeMaterial.shade(model)              # new materials by name
 materials["Hair"].set_shader_parameter(&"shine_strength", 0.6)
 materials["Body"].copy_look(materials["Hair"])           # everything but colours and textures
+mesh.mesh = AnimeOutlineMesh.close_gaps(mesh.mesh)       # returns null if there are no hard edges
+AnimeMaterial.fade(model, 0.5)                           # needs can_fade on the materials
+AnimeMaterial.restore(model)                             # puts the former materials back
 ```
 
 ### On one mesh
@@ -154,8 +165,12 @@ Make a new `AnimeMaterial` like any other material, or convert one with `AnimeMa
 | A drawn shadow on the face | `face_shadow_tex`, see [Faces](#faces) |
 | Shadow of the hair on the forehead | `fringe_shadow` in `AnimeShading` or on the hair |
 | Eyes and brows through the hair | `through`, or `eyes_through_hair` in `AnimeShading` |
+| Shiny leather, metal, lacquer | `gloss_strength`, `gloss_size`, `gloss_blur`, `gloss_tex` |
+| Satin, chrome, glassy eyes | `matcap_tex`, `matcap_strength`, `matcap_multiply` |
+| Calm light on hair | `rim_round` 1 |
+| A model that dissolves near the camera | `fade_near` in `AnimeShading`, or `can_fade` and `fade_near` on a material |
 | Glowing parts | `glow_color`, `glow_strength`, `glow_tex` |
-| Thicker, thinner or no line | `outline_width` (metres), `outline_color`, `outline_mask` |
+| Thicker, thinner or no line | `outline_width` (metres), `outline_max_pixels`, `outline_color`, `outline_mask` |
 | See-through or cut-out parts | `surface`. Blended surfaces get no outline |
 
 The outline follows changes by itself. After `set_shader_parameter()` in a running game that can take a moment;
@@ -215,6 +230,8 @@ ignores. The demo picks up the first two characters it finds; `B` switches betwe
 ## Limits
 
 - Ambient light is measured at one point per character. Someone standing half in a doorway is lit evenly, not half dark.
+- The shader is made for Forward+. It also runs on Mobile and Compatibility without errors, but ambient light has no limit
+  there, so bright scenes come out brighter: lower `light_limit`. Eyes did not show through hair on Compatibility.
 - The measuring needs the Forward+ renderer. Up to 128 characters and things in the scene get a reading. The rest use the
   engine's ambient light directly, as do lightmapped meshes and the editor's viewport. It looks alike but has no limit.
 - A character that the camera does not draw keeps its last reading until it is seen again.
@@ -223,13 +240,16 @@ ignores. The demo picks up the first two characters it finds; `B` switches betwe
 - Two lamps on opposite sides leave a bright stripe down a face with `face_round`, where both reach.
   With a painted face shadow, lamps beside the head meet in the middle, up to 20 degrees behind it. Dim ones can leave a
   faint brighter stripe there. Lamps further behind leave the middle dark, as they should.
-- That holds for the six lamps nearest to a face, omni and spot, in a running game. In the editor, and for more lamps, the
+- That holds for the six lamps nearest to a face, omni and spot. For more lamps, the
   direction is taken from the skin itself, so a lamp very close beside the head counts as slightly behind it.
 - Light that passes over the head from front to back belongs to no side. The painted face then fades evenly into shadow
   instead of showing an edge.
-- Outlines need smooth normals. Hard edges tear them open.
+- Outlines tear open at hard edges until you press **Close the gaps in outlines**. Preparing a character took 0.10 s with 22,780
+  corners and 0.25 s with 88,497, so save the copies in the editor instead of making them while the game runs.
 - Volumetric clouds do not work with multisampling: it paints over them. The demo uses SMAA instead.
-- Not there yet: matcaps, light from behind through thin parts, gloss, glitter, dissolve, fur.
+- Light from behind through thin parts is missing. A thin part shades its own back in the shadow map, so the shader cannot
+  tell whether light reaches it.
+- Not there yet: glitter, fur.
 
 ## Measurements
 
@@ -245,11 +265,11 @@ RTX 5070, Ryzen 5 9600X, December 2026, medians of 150 frames, V-sync off. GPU t
 Most of that is scenery and weather. With two characters in the portrait view, switching both from the ordinary
 material to this one (with outlines) added 0.1 to 0.2 ms at 1080p and about 0.3 ms at 3360 × 1410.
 
-Portrait view at 1920 × 1080 with one character, three rounds of 220 frames each: 5.81 to 5.84 ms without the face features,
-5.80 to 5.86 ms with the painted shadow, 5.80 to 5.89 ms with the fringe shadow, 5.86 to 5.90 ms with eyes through hair.
+Portrait view at 1920 × 1080 with one character, three rounds of 220 frames each: 5.70 to 5.79 ms without the face features,
+5.73 to 5.81 ms with the fringe shadow, 5.79 to 5.87 ms with eyes through hair.
 
-Worst case for the painted shadow, a face that fills the screen in the light of six lamps: 1.71 to 1.72 ms without it, 1.86 to
-1.87 ms with it, because the shader looks up where each lamp stands.
+Worst case for the painted shadow, a face that fills the screen in the light of six lamps: 1.79 to 1.80 ms without it, 1.94 to
+1.95 ms with it, because the shader looks up where each lamp stands.
 
 ### Ambient light, compared with an ordinary white material
 

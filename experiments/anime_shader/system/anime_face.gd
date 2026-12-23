@@ -22,6 +22,17 @@ var _up_in_bone: Vector3 = Vector3.UP
 var _parts: Array[MeshInstance3D] = []
 var _left: float = 0.0
 var _sun: Vector3 = Vector3.ZERO
+var _lights: AnimeLightMeter = null # in the editor: a list of lights that is not in the tree
+
+
+func _ready() -> void:
+	process_priority = 90 # after whatever moves the character
+
+
+func _exit_tree() -> void:
+	if _lights != null:
+		_lights.free()
+		_lights = null
 
 
 func _process(delta: float) -> void:
@@ -29,15 +40,15 @@ func _process(delta: float) -> void:
 	if _left <= 0.0:
 		_left = 0.5
 		_find_parts()
-	var center: Vector3 = global_transform * offset
-	var up: Vector3 = (global_basis * _up_in_bone).normalized()
-	var ahead: Vector3 = (global_basis * _front_in_bone).normalized()
-	var meter: AnimeLightMeter = null
-	if not Engine.is_editor_hint():
-		meter = AnimeLightMeter.get_or_create(get_tree())
-	var sun: Vector3 = meter.sun_direction() if meter != null else Vector3.ZERO
+	var place: Transform3D = _place()
+	var center: Vector3 = place * offset
+	var up: Vector3 = (place.basis * _up_in_bone).normalized()
+	var ahead: Vector3 = (place.basis * _front_in_bone).normalized()
+	var meter: AnimeLightMeter = _lights if Engine.is_editor_hint() else AnimeLightMeter.get_or_create(get_tree())
+	var world: World3D = get_world_3d()
+	var sun: Vector3 = meter.sun_direction(world) if meter != null else Vector3.ZERO
 	_sun = sun if _sun == Vector3.ZERO else _sun.lerp(sun, 1.0 - exp(-8.0 * delta)) # one sun may replace another
-	var lamps: PackedVector3Array = meter.lamps_near(center, LAMPS.size()) if meter != null else PackedVector3Array()
+	var lamps: PackedVector3Array = meter.lamps_near(world, center, LAMPS.size()) if meter != null else PackedVector3Array()
 	for part: Variant in _parts: # may be freed already
 		if is_instance_valid(part):
 			(part as MeshInstance3D).set_instance_shader_parameter(&"face_center", center)
@@ -49,8 +60,21 @@ func _process(delta: float) -> void:
 				(part as MeshInstance3D).set_instance_shader_parameter(LAMPS[i], lamp)
 
 
+## Where the head is drawn in this frame. The bone is read directly, since this node follows it a frame later.
+func _place() -> Transform3D:
+	var bones: Skeleton3D = get_parent() as Skeleton3D
+	if bones == null or bone_idx < 0 or bone_idx >= bones.get_bone_count():
+		return get_global_transform_interpolated()
+	return bones.get_global_transform_interpolated() * bones.get_bone_global_pose(bone_idx)
+
+
 ## The meshes that hang on the same skeleton.
 func _find_parts() -> void:
+	if Engine.is_editor_hint():
+		if _lights != null:
+			_lights.free()
+		_lights = AnimeLightMeter.new()
+		_lights.note_lights(get_viewport())
 	_parts.clear()
 	var bones: Skeleton3D = get_parent() as Skeleton3D
 	if bones == null:

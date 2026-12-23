@@ -18,6 +18,9 @@ extends Node
 @export var look: AnimeMaterial = null
 @export_tool_button("Shade the model") var _shade_button: Callable = shade
 @export_tool_button("Give the look to every material") var _look_button: Callable = give_look
+## Meshes with hard edges tear their outline open at the corners. This makes copies of them that do not, saves these next to
+## the scene and puts them into the model.
+@export_tool_button("Close the gaps in outlines") var _gaps_button: Callable = close_gaps
 @export_tool_button("Back to the ordinary materials") var _restore_button: Callable = restore
 ## Length of the drawn shadow the hair throws on the face, in metres. 0 for none. Needs materials with "hair" and "face" in
 ## their names. Otherwise set `fringe_shadow` and `takes_fringe_shadow` on the materials.
@@ -33,6 +36,13 @@ extends Node
 		eyes_through_hair = value
 		if is_node_ready(): # a loaded scene keeps what is saved in its materials
 			_show_eyes()
+## The model dissolves when the camera comes closer than this, in metres. 0 for never. For cameras that follow a character
+## and get pushed into it by walls.
+@export_range(0.0, 5.0, 0.05) var fade_near: float = 0.0:
+	set(value):
+		fade_near = value
+		if is_node_ready():
+			_set_fade()
 ## The bone that carries the head, for materials with `face_round`. Found by name if left empty.
 @export var head_bone: StringName = &"":
 	set(value):
@@ -43,6 +53,8 @@ extends Node
 	set(value):
 		head_offset = value
 		_place_face()
+
+const BEFORE: StringName = &"mesh_before_outline"
 
 var _face: AnimeFace = null
 
@@ -65,6 +77,8 @@ func shade() -> Dictionary[String, AnimeMaterial]:
 	_open_for_changes(target)
 	var made: Dictionary[String, AnimeMaterial] = AnimeMaterial.shade(target, look, outline_width)
 	_set_fringe()
+	if fade_near > 0.0:
+		_set_fade()
 	if eyes_through_hair > 0.0:
 		_show_eyes()
 	_place_face()
@@ -93,11 +107,10 @@ func _show_eyes() -> void:
 			if material == null:
 				continue
 			var role: AnimeMaterial.Through = AnimeMaterial.guess_through(material.resource_name)
-			if role == AnimeMaterial.Through.NONE:
-				role = material.through # set by hand
-			if role == AnimeMaterial.Through.HAIR:
+			if role != AnimeMaterial.Through.NONE: # without a telling name, what was set by hand stays
+				material.through = role if eyes_through_hair > 0.0 else AnimeMaterial.Through.NONE
+			if role == AnimeMaterial.Through.HAIR or material.through == AnimeMaterial.Through.HAIR:
 				material.through_strength = eyes_through_hair
-			material.through = role if eyes_through_hair > 0.0 else AnimeMaterial.Through.NONE
 	_changed()
 
 
@@ -113,14 +126,107 @@ func give_look() -> void:
 	_changed()
 
 
-## Takes the anime materials off again. The meshes show the materials they were imported with.
-func restore() -> void:
+func _set_fade() -> void:
 	for part: MeshInstance3D in _parts():
-		if part.material_override is AnimeMaterial:
-			part.material_override = null
 		for i: int in part.get_surface_override_material_count():
-			if part.get_surface_override_material(i) is AnimeMaterial:
-				part.set_surface_override_material(i, null)
+			var material: AnimeMaterial = part.get_active_material(i) as AnimeMaterial
+			if material != null:
+				if fade_near > 0.0:
+					material.can_fade = true
+				material.set_shader_parameter(&"fade_near", fade_near)
+	_changed()
+
+
+## See the button. In a running game nothing is saved. Returns how many meshes needed it. After changing the model file, press
+## it again: it always starts from the original meshes.
+func close_gaps() -> int:
+	var done: Dictionary[Mesh, ArrayMesh] = {}
+	var count: int = 0
+	for part: MeshInstance3D in _parts():
+		var original: Mesh = _original(part)
+		if original == null:
+			continue
+		if not done.has(original):
+			var closed: ArrayMesh = AnimeOutlineMesh.close_gaps(original)
+			if closed != null and Engine.is_editor_hint():
+				closed = _saved(closed, part)
+			done[original] = closed
+			count += int(closed != null)
+		if done[original] != null:
+			# The mesh of a model file is found again in that file. Keeping it here would copy it into the scene.
+			part.set_meta(BEFORE, &"file" if _is_from_file(part) else original)
+			_swap(part, done[original])
+	print("Anime shader: closed the outlines of %d meshes" % count)
+	_changed()
+	return count
+
+
+## Puts another mesh in without losing materials and blend shapes.
+func _swap(part: MeshInstance3D, mesh: Mesh) -> void:
+	var materials: Array[Material] = []
+	for i: int in part.get_surface_override_material_count():
+		materials.append(part.get_surface_override_material(i))
+	var shapes: Array[float] = []
+	for i: int in part.get_blend_shape_count():
+		shapes.append(part.get_blend_shape_value(i))
+	part.mesh = mesh
+	for i: int in mini(materials.size(), part.get_surface_override_material_count()):
+		part.set_surface_override_material(i, materials[i])
+	for i: int in mini(shapes.size(), part.get_blend_shape_count()):
+		part.set_blend_shape_value(i, shapes[i])
+
+
+## Whether the mesh belongs to a scene or model file that is only instanced here.
+func _is_from_file(part: MeshInstance3D) -> bool:
+	return Engine.is_editor_hint() and part.owner != null and part.owner != owner and not part.owner.scene_file_path.is_empty()
+
+
+func _original(part: MeshInstance3D) -> Mesh:
+	if not part.has_meta(BEFORE):
+		return part.mesh
+	var kept: Variant = part.get_meta(BEFORE)
+	if kept is Mesh:
+		return kept
+	var file: PackedScene = load(part.owner.scene_file_path) as PackedScene if part.owner != null and not part.owner.scene_file_path.is_empty() else null
+	if file == null:
+		return null
+	var copy: Node = file.instantiate()
+	var twin: MeshInstance3D = copy.get_node_or_null(part.owner.get_path_to(part)) as MeshInstance3D
+	var found: Mesh = twin.mesh if twin != null else null
+	copy.free()
+	if found == null:
+		push_warning("AnimeShading: %s is no longer in %s" % [part.name, part.owner.scene_file_path])
+	return found
+
+
+func _saved(mesh: ArrayMesh, part: MeshInstance3D) -> ArrayMesh:
+	var scene: String = owner.scene_file_path if owner != null else scene_file_path
+	if scene.is_empty():
+		push_warning("AnimeShading: the scene has no file yet, so the new meshes are stored inside it")
+		return mesh
+	# The number keeps two characters with parts of the same name apart.
+	var number: String = "%08x" % String(owner.get_path_to(part) if owner != null else part.get_path()).hash()
+	var path: String = "%s_%s_%s_outline.res" % [scene.get_basename(), String(part.name).validate_filename(), number]
+	var error: Error = ResourceSaver.save(mesh, path, ResourceSaver.FLAG_COMPRESS)
+	if error != OK:
+		push_error("AnimeShading: cannot save %s: %s" % [path, error_string(error)])
+		return mesh
+	Engine.get_singleton(&"EditorInterface").call(&"get_resource_filesystem").call(&"update_file", path)
+	return ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) as ArrayMesh
+
+
+## Takes the anime materials off again. The meshes show what they had before.
+func restore() -> void:
+	var target: Node = _target()
+	if target == null:
+		return
+	for part: MeshInstance3D in _parts():
+		if part.has_meta(BEFORE):
+			var original: Mesh = _original(part)
+			if original != null:
+				_swap(part, original)
+				part.remove_meta(BEFORE)
+	AnimeMaterial.restore(target)
 	_changed()
 
 

@@ -1206,7 +1206,10 @@
     0.5
    ],
    "rim_strength": 0.7,
-   "rim_width": 0.26
+   "rim_width": 0.26,
+   "gloss_strength": 0.3,
+   "gloss_size": 0.45,
+   "gloss_blur": 0.15
   },
   "F00_000_HairBack_00_HAIR": {
    "surface": "cutout",
@@ -1239,7 +1242,13 @@
    ],
    "rim_strength": 0.6,
    "through": "hair",
-   "fringe_shadow": 0.012
+   "fringe_shadow": 0.012,
+   "rim_round": 1,
+   "rim_color": [
+    0.95,
+    0.92,
+    1.0
+   ]
   },
   "F00_000_Hair_00_HAIR_01": {
    "surface": "cutout",
@@ -1277,7 +1286,7 @@
     0.32,
     0.5
    ],
-   "rim_strength": 0.7,
+   "rim_strength": 0.6,
    "rim_width": 0.26,
    "shine_tex": "hair_00_spe.png",
    "shine_color": [
@@ -1287,7 +1296,13 @@
    ],
    "shine_strength": 0.75,
    "through": "hair",
-   "fringe_shadow": 0.012
+   "fringe_shadow": 0.012,
+   "rim_round": 1,
+   "rim_color": [
+    0.95,
+    0.92,
+    1.0
+   ]
   },
   "F00_000_Hair_00_HAIR_02": {
    "surface": "cutout",
@@ -1319,7 +1334,7 @@
     0.32,
     0.5
    ],
-   "rim_strength": 0.7,
+   "rim_strength": 0.6,
    "rim_width": 0.26,
    "shine_tex": "hair_00_spe.png",
    "shine_color": [
@@ -1329,7 +1344,13 @@
    ],
    "shine_strength": 0.75,
    "through": "hair",
-   "fringe_shadow": 0.012
+   "fringe_shadow": 0.012,
+   "rim_round": 1,
+   "rim_color": [
+    0.95,
+    0.92,
+    1.0
+   ]
   }
  }
 }

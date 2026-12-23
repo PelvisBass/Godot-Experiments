@@ -69,8 +69,11 @@ func refresh() -> void:
 func _ready() -> void:
 	process_priority = 100 # after whatever moves the characters
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if RenderingServer.get_rendering_device() == null:
-		set_process(false) # Compatibility renderer: the engine's ambient light is used
+	for node: Node in get_tree().root.find_children("*", "", true, false):
+		_note(node)
+	get_tree().node_added.connect(_note)
+	if RenderingServer.get_current_rendering_method() != "forward_plus":
+		set_process(false) # the other renderers draw the picture in formats that cannot carry a reading
 		return
 	var folder: String = (get_script() as Script).resource_path.get_base_dir() + "/shaders/"
 	_material = ShaderMaterial.new()
@@ -83,9 +86,6 @@ func _ready() -> void:
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arrays)
 	_mesh.surface_set_material(0, _material)
 	_meters.resize(AnimeLightEffect.SLOTS)
-	for node: Node in get_tree().root.find_children("*", "", true, false):
-		_note(node)
-	get_tree().node_added.connect(_note)
 	RenderingServer.call_on_render_thread(_gpu.create.bind(load(folder + "anime_meter.glsl") as RDShaderFile))
 
 
@@ -160,31 +160,38 @@ func _note(node: Node) -> void:
 		_lamps.append(id)
 
 
-## The direction towards the brightest sun, or zero.
-func sun_direction() -> Vector3:
+## Collects the lights below a node, for a meter that is not in the tree.
+func note_lights(from: Node) -> void:
+	for light: Node in from.find_children("*", "Light3D", true, false):
+		_note(light)
+
+
+## The direction towards the brightest sun in a world, or zero.
+func sun_direction(world: World3D) -> Vector3:
 	var best: float = 0.0
 	var found := Vector3.ZERO
 	for i: int in range(_suns.size() - 1, -1, -1):
 		var sun: DirectionalLight3D = instance_from_id(_suns[i]) as DirectionalLight3D
 		if sun == null:
 			_suns.remove_at(i)
-		elif sun.is_visible_in_tree() and sun.light_energy * sun.light_color.get_luminance() > best and sun.sky_mode != DirectionalLight3D.SKY_MODE_SKY_ONLY:
+		elif sun.is_visible_in_tree() and sun.get_world_3d() == world and sun.light_energy * sun.light_color.get_luminance() > best and sun.sky_mode != DirectionalLight3D.SKY_MODE_SKY_ONLY:
 			best = sun.light_energy * sun.light_color.get_luminance()
 			found = sun.global_basis.z.normalized()
 	return found
 
 
-## The nearest lamps that reach a spot, at most `most`.
-func lamps_near(spot: Vector3, most: int) -> PackedVector3Array:
+## The nearest lamps that reach a spot in a world, at most `most`.
+func lamps_near(world: World3D, spot: Vector3, most: int) -> PackedVector3Array:
 	var found: Array[Vector3] = []
 	for i: int in range(_lamps.size() - 1, -1, -1):
 		var lamp: Light3D = instance_from_id(_lamps[i]) as Light3D
 		if lamp == null:
 			_lamps.remove_at(i)
-		elif lamp.is_visible_in_tree() and lamp.light_energy > 0.0:
+		elif lamp.is_visible_in_tree() and lamp.get_world_3d() == world and lamp.light_energy > 0.0:
 			var reach: float = (lamp as OmniLight3D).omni_range if lamp is OmniLight3D else (lamp as SpotLight3D).spot_range
-			if lamp.global_position.distance_to(spot) < reach + 0.3:
-				found.append(lamp.global_position)
+			var at: Vector3 = lamp.get_global_transform_interpolated().origin
+			if at.distance_to(spot) < reach + 0.3:
+				found.append(at)
 	if found.size() > most:
 		found.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(spot) < b.distance_squared_to(spot))
 		found.resize(most)
@@ -340,9 +347,9 @@ func _add(root: Node3D, shape: GeometryInstance3D, index: int) -> Meter:
 
 func _point(meter: Meter) -> Vector3:
 	if meter.bone < 0:
-		return meter.root.global_transform * meter.offset
+		return meter.root.get_global_transform_interpolated() * meter.offset
 	var skeleton: Skeleton3D = meter.root as Skeleton3D
-	return skeleton.global_transform * (skeleton.get_bone_global_pose(meter.bone) * meter.offset)
+	return skeleton.get_global_transform_interpolated() * (skeleton.get_bone_global_pose(meter.bone) * meter.offset)
 
 
 func _drop(index: int) -> void:

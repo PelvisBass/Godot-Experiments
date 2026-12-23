@@ -30,6 +30,12 @@ enum Through { NONE, HAIR, FACE_SKIN, EYES, BROWS }
 	set(value):
 		outline_color = value
 		refresh_outline()
+## The line never gets thicker than this on screen, so that it stays fine in a close-up, as if drawn with one pen. Counted
+## at 1080 lines and scaled up with the resolution from there.
+@export_range(0.5, 20.0, 0.1) var outline_max_pixels: float = 2.5:
+	set(value):
+		outline_max_pixels = value
+		refresh_outline()
 ## Red scales the width, black removes the line.
 @export var outline_mask: Texture2D = null:
 	set(value):
@@ -66,6 +72,13 @@ enum Through { NONE, HAIR, FACE_SKIN, EYES, BROWS }
 		takes_fringe_shadow = value
 		_pick_shader()
 
+## Lets the surface dissolve: near the camera with `fade_near`, or as a whole with AnimeMaterial.fade(). Costs a little,
+## because the depth of the surface can no longer be drawn without its shader.
+@export var can_fade: bool = false:
+	set(value):
+		can_fade = value
+		_pick_shader()
+
 # Stencil values, in the order in which one may replace the other: the shadow of the fringe only falls on the face, and
 # eyeballs only show through hair where no skin lies over them.
 const MARK_FACE: int = 255
@@ -77,7 +90,7 @@ const MARK_SKIN: int = 251
 const OUTLINE_SHARES: Array[StringName] = [
 	&"albedo", &"albedo_tex", &"uv_scale", &"uv_offset", &"vertex_colors", &"alpha_tex", &"alpha_cutoff", &"light_limit", &"light_minimum", &"light_greyness",
 	&"sun_wrap", &"lamp_wrap", &"ambient_strength", &"ambient_flatness",
-	&"anime_light",
+	&"anime_light", &"fade_near",
 ]
 
 ## What belongs to one surface and is left alone by copy_look().
@@ -85,8 +98,13 @@ const OWN: Array[StringName] = [
 	&"albedo", &"albedo_tex", &"alpha_tex", &"alpha_cutoff", &"normal_tex", &"normal_strength", &"occlusion_tex", &"rim_tex",
 	&"shine_tex", &"shine_strength", &"glow_tex", &"glow_color", &"face_round",
 	&"face_shadow_tex", &"face_shadow_strength", &"face_shadow_mirrored", &"face_shadow_from", &"face_shadow_to", &"uv_scale", &"uv_offset", &"vertex_colors",
-	&"anime_light",
+	&"gloss_tex", &"gloss_strength", &"matcap_tex", &"matcap_mask", &"matcap_strength", &"matcap_color", &"matcap_multiply", &"rim_round",
+	&"fade_near", &"anime_light",
 ]
+## Kept by faces as well, because a look made for clothes would bring ragged or blurred shadows back.
+const OWN_FACE: Array[StringName] = [&"shade_receive", &"shade_border", &"shade_blur", &"edge_width", &"deep_strength"]
+
+const BEFORE: String = "anime_before_" # meshes keep their former materials under this name
 
 var _line: ShaderMaterial = null
 var _again: ShaderMaterial = null # the pass for eyes through hair
@@ -141,13 +159,36 @@ static func shade(model: Node, look: AnimeMaterial = null, line_width: float = 0
 		if part == null or part.mesh == null:
 			continue
 		if part.material_override is BaseMaterial3D:
+			part.set_meta(BEFORE + "all", part.material_override)
 			part.material_override = _shaded(part.material_override as BaseMaterial3D, look, line_width, from, made)
 		for i: int in part.get_surface_override_material_count():
 			var own: Material = part.get_surface_override_material(i)
 			var source: Material = own if own != null else part.mesh.surface_get_material(i)
 			if source is BaseMaterial3D:
+				if own != null:
+					part.set_meta(BEFORE + str(i), own)
 				part.set_surface_override_material(i, _shaded(source as BaseMaterial3D, look, line_width, from, made))
 	return made
+
+
+## Takes the anime materials off again and puts back what was there before shade().
+static func restore(model: Node) -> void:
+	for node: Node in [model] + model.find_children("*", "MeshInstance3D", true, false):
+		var part: MeshInstance3D = node as MeshInstance3D
+		if part == null:
+			continue
+		if part.material_override is AnimeMaterial:
+			part.material_override = _before(part, "all")
+		for i: int in part.get_surface_override_material_count():
+			if part.get_surface_override_material(i) is AnimeMaterial:
+				part.set_surface_override_material(i, _before(part, str(i)))
+		for title: StringName in part.get_meta_list():
+			if title.begins_with(BEFORE):
+				part.remove_meta(title)
+
+
+static func _before(part: MeshInstance3D, title: String) -> Material:
+	return part.get_meta(BEFORE + title) if part.has_meta(BEFORE + title) else null
 
 
 ## What a material is likely to be, going by its name.
@@ -174,6 +215,11 @@ static func _shaded(source: BaseMaterial3D, look: AnimeMaterial, line_width: flo
 		while made.has(title):
 			title = "%s %d" % [fresh.resource_name, count]
 			count += 1
+		fresh.outline_width = line_width
+		if look != null:
+			fresh.copy_look(look)
+		if guess_through(fresh.resource_name) == Through.HAIR:
+			fresh.set_shader_parameter(&"rim_round", 1.0)
 		if fresh.resource_name.to_lower().contains("face"):
 			fresh.set_shader_parameter(&"face_round", 1.0)
 			fresh.set_shader_parameter(&"shade_receive", 0.0) # hair and nose would throw ragged shadows
@@ -182,23 +228,31 @@ static func _shaded(source: BaseMaterial3D, look: AnimeMaterial, line_width: flo
 			fresh.set_shader_parameter(&"shade_blur", 0.012)
 			fresh.set_shader_parameter(&"deep_strength", 0.0)
 			fresh.set_shader_parameter(&"edge_width", 0.0)
-		fresh.outline_width = line_width
-		if look != null:
-			fresh.copy_look(look)
 		from[source] = fresh
 		made[title] = fresh
 	return from[source]
 
 
+## Dissolves everything below `model`: 0 is whole, 1 is gone. For characters that appear, leave or stand in the way of the
+## camera. Only surfaces with `can_fade` take part.
+static func fade(model: Node, amount: float) -> void:
+	for node: Node in [model] + model.find_children("*", "GeometryInstance3D", true, false):
+		if node is GeometryInstance3D:
+			(node as GeometryInstance3D).set_instance_shader_parameter(&"fade_out", clampf(amount, 0.0, 1.0))
+
+
 ## Takes shadow, light, rim and outline settings from another material. Colours, textures and everything else that
 ## belongs to this surface stay. Tune one material, then hand its look to the rest of the character.
 func copy_look(other: AnimeMaterial) -> void:
+	var round_face: Variant = get_shader_parameter(&"face_round")
+	var is_face: bool = round_face != null and float(round_face) > 0.0
 	for entry: Dictionary in shader.get_shader_uniform_list():
 		var id: StringName = entry["name"]
-		if not OWN.has(id):
+		if not OWN.has(id) and not (is_face and OWN_FACE.has(id)):
 			set_shader_parameter(id, other.get_shader_parameter(id))
 	outline_width = other.outline_width
 	outline_color = other.outline_color
+	outline_max_pixels = other.outline_max_pixels
 
 
 ## Outline and see-through hair are further materials in `next_pass` that share settings with this one. They follow by
@@ -216,9 +270,10 @@ func refresh_outline() -> void:
 	else:
 		if _line == null: # a duplicated material must not share the line of the original
 			_line = _own_pass()
-		_line.shader = _shader(PackedStringArray(["cull_front"]), "#define ANIME_OUTLINE\n" + ("#define ANIME_CUTOUT\n" if surface == Surface.CUTOUT else ""))
+		_line.shader = _shader(PackedStringArray(["cull_front"]), "#define ANIME_OUTLINE\n" + ("#define ANIME_CUTOUT\n" if surface == Surface.CUTOUT else "") + _fade_define())
 		_line.set_shader_parameter(&"outline_width", outline_width)
 		_line.set_shader_parameter(&"outline_color", outline_color)
+		_line.set_shader_parameter(&"outline_max_pixels", outline_max_pixels)
 		_line.set_shader_parameter(&"outline_tex", outline_mask)
 		_line.next_pass = after
 	next_pass = _line if _line != null else after
@@ -237,7 +292,7 @@ func _through_pass(after: Material) -> ShaderMaterial:
 		return null
 	var made: ShaderMaterial = _again if _again != null else _own_pass()
 	var modes := PackedStringArray(["cull_disabled" if both_sides else "cull_back", "blend_mix", "depth_draw_never"])
-	var defines: String = ["", "#define ANIME_CUTOUT\n", "#define ANIME_BLEND\n"][surface]
+	var defines: String = ["", "#define ANIME_CUTOUT\n", "#define ANIME_BLEND\n"][surface] + _fade_define()
 	var layer: int = surface + clampi(render_priority, -10, 10) # opaque below cut-out below blended, as they would lie
 	match through:
 		Through.HAIR:
@@ -263,7 +318,7 @@ func _fringe_pass(after: Material) -> ShaderMaterial:
 		return null
 	var made: ShaderMaterial = _fringe if _fringe != null else _own_pass()
 	var modes := PackedStringArray(["cull_disabled" if both_sides else "cull_back", "blend_mix", "depth_draw_never"])
-	var defines: String = "#define ANIME_CUTOUT\n" if surface == Surface.CUTOUT else ""
+	var defines: String = ("#define ANIME_CUTOUT\n" if surface == Surface.CUTOUT else "") + _fade_define()
 	if takes_fringe_shadow:
 		made.shader = _shader(modes, defines + "#define ANIME_SHADED\n", "read, compare_equal, %d" % MARK_FRINGE)
 		made.render_priority = -124
@@ -325,9 +380,14 @@ func _pick_shader() -> void:
 			defines = "#define ANIME_BLEND\n"
 			modes.append("blend_mix")
 			modes.append("depth_draw_opaque")
+	defines += _fade_define()
 	var mark: int = MARK_HAIR if through == Through.HAIR else MARK_FACE if takes_fringe_shadow else 0
 	shader = _shader(modes, defines, "write, %d" % mark if mark > 0 and surface != Surface.BLEND else "")
 	refresh_outline()
+
+
+func _fade_define() -> String:
+	return "#define ANIME_FADE\n" if can_fade else ""
 
 
 static func _shader(modes: PackedStringArray, defines: String, stencil: String = "") -> Shader:

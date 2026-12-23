@@ -231,12 +231,12 @@ Window glass in any tint, and rain that behaves like water on it.
 
 Cel shading for characters that stays clean under any number of lights.
 
-- Two shadow steps, outlines, rim light and painted hair shine
+- Two shadow steps, outlines that stay whole at hard edges, rim light, painted hair shine, gloss and matcaps
 - Painted face shadows that follow the light around the head, with a tool that makes the map from a few drawings
 - A drawn shadow of the fringe on the forehead, and eyes and brows that show through the hair
 - Works with every sun, spot and omni light. Lamps add up without burning out
 - Takes bounced and baked light from reflection probes, lightmaps, VoxelGI and SDFGI, with a ready-made quality switch
-- One button in the editor puts it on a whole model
+- One button in the editor puts it on a whole model. Characters can dissolve when the camera gets too close
 - The demo is a small country bus stop that brings together the clouds, rain, wet glass, retroreflective sign, grass,
   trees and bottled liquid from the other experiments
 
