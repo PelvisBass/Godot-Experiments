@@ -51,8 +51,8 @@ var _through: bool = true
 var _cast: int = 0
 var _until_car: float = 6.0
 var _driving: bool = false
-var _panel: PanelContainer = null
-var _readout: Label = null
+var _mood_buttons: Array[DemoButton] = []
+var _switches: Array[DemoButton] = [] # ordinary material, eyes through hair, sound
 
 
 func _ready() -> void:
@@ -110,6 +110,8 @@ func _load_characters() -> void:
 		Transform3D(Basis(Vector3.UP, -0.22), Vector3(-0.42, 0.0, 0.42)), Transform3D(Basis(Vector3.UP, 0.10), Vector3(0.74, 0.0, -0.42))]
 	for group: String in FOLDERS:
 		var folder: String = here.path_join(group)
+		if not DirAccess.dir_exists_absolute(folder):
+			continue
 		for name_: String in DirAccess.get_directories_at(folder):
 			if characters.size() < places.size() and ResourceLoader.exists(folder.path_join(name_).path_join("setup.json").replace("setup.json", name_ + ".glb")):
 				if FileAccess.file_exists(folder.path_join(name_).path_join("setup.json")):
@@ -254,9 +256,6 @@ func _process(delta: float) -> void:
 		var sway: Vector3 = who.wind * 0.004
 		stop.umbrella.global_position = who.hand_position()
 		stop.umbrella.global_rotation = Vector3(-0.10 + sway.z, who.global_rotation.y, 0.13 - sway.x)
-	if _panel.visible:
-		_readout.text = "%s, %d fps, GPU %.1f ms%s" % [MOODS[mood]["name"], Engine.get_frames_per_second(),
-				RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), "\nOrdinary material" if _plain else ""]
 
 
 func _mixed(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
@@ -334,49 +333,38 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_T: toggle_through()
 			KEY_V: send_car()
 			KEY_M: toggle_sound()
-			KEY_H: _panel.visible = not _panel.visible
 
 
 func _build_panel() -> void:
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	_panel = PanelContainer.new()
-	_panel.position = Vector2(16.0, 16.0)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.05, 0.07, 0.1, 0.72)
-	back.set_corner_radius_all(8)
-	back.set_content_margin_all(12)
-	_panel.add_theme_stylebox_override("panel", back)
-	layer.add_child(_panel)
-	var column := VBoxContainer.new()
-	_panel.add_child(column)
-	_readout = Label.new()
-	column.add_child(_readout)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	column.add_child(grid)
+	var panel := DemoPanel.new()
+	add_child(panel)
+	var slab: DemoSlab = panel.add_slab("Anime characters")
+	slab.section("Time of day")
+	var moods: Array = []
 	for i: int in MOODS.size():
-		_button(grid, MOODS[i]["name"], set_mood.bind(i))
+		moods.append(["", MOODS[i]["name"], set_mood.bind(i)])
+	_mood_buttons = slab.buttons(2, moods)
+	slab.section("Characters")
+	_switches = slab.buttons(1, [
+		["C", "Compare with an ordinary material", toggle_compare],
+		["T", "Eyes and brows through the hair", toggle_through],
+	])
+	var rest: Array = [["M", "Sound", toggle_sound], ["V", "Send a car", send_car]]
+	if characters.size() > 1:
+		rest.append(["B", "Who is there", next_cast])
+	_switches.append(slab.buttons(2, rest)[0])
+	slab.section("Views")
+	var views: Array = []
 	for i: int in VIEWS.size():
 		if i != 2 or characters.size() > 1:
-			_button(grid, "%d  %s" % [i + 1, VIEWS[i][0]], set_view.bind(i))
-	_button(grid, "C  Compare", toggle_compare)
-	_button(grid, "T  Eyes through hair", toggle_through)
-	_button(grid, "V  Car", send_car)
-	if characters.size() > 1:
-		_button(grid, "B  Who is there", next_cast)
-	_button(grid, "M  Sound", toggle_sound)
-	var help := Label.new()
-	help.text = "Right mouse and WASD QE move, Shift faster,\nN next time of day, H hide"
-	help.add_theme_font_size_override("font_size", 13)
-	column.add_child(help)
+			views.append([str(i + 1), VIEWS[i][0], set_view.bind(i)])
+	slab.buttons(2, views)
+	slab.keys([["Right drag", "Look"], ["W A S D", "Move"], ["Shift", "Faster"], ["N", "Next time"]])
+	panel.refresh.connect(_update_panel)
 
 
-func _button(parent: Control, text: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.pressed.connect(action)
-	parent.add_child(button)
+func _update_panel() -> void:
+	DemoButton.light(_mood_buttons, mood)
+	_switches[0].active = _plain
+	_switches[1].active = _through
+	_switches[2].active = not AudioServer.is_bus_mute(0)

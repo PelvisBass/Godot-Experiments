@@ -12,10 +12,11 @@ extends Node3D
 var _domain: FluidWaterDomain
 var _camera: Camera3D
 var _tank_root: Node3D
-var _hud_layer: CanvasLayer
-var _hud_panel: PanelContainer
-var _stats_label: Label
-var _status_label: Label
+const VIEW_NAMES: Array[String] = ["Overview", "Beach", "Pillars", "Low angle", "From above", "Along the waves"]
+
+var _slab: DemoSlab
+var _show_choice: DemoChoice
+var _paddle_button: DemoButton
 
 # Orbit camera state
 var _cam_target: Vector3 = Vector3(0.15, 0.45, 0.0)
@@ -29,14 +30,8 @@ var _has_last_brush: bool = false
 
 var _spawned_bodies: Array[RigidBody3D] = []
 var _spawn_toggle: int = 0
-var _hud_update_accum: float = 0.0
 var _debug_names: PackedStringArray = PackedStringArray([
-	"Shaded",
-	"Depth (h)",
-	"Velocity (u,v)",
-	"Surface Normals",
-	"Opaque Depth (POST_OPAQUE)",
-	"Rasterized Bed (B)",
+	"Finished picture", "Depth", "Velocity", "Normals", "Depth behind", "Ground height",
 ])
 
 
@@ -66,70 +61,30 @@ func _build_tank_colliders() -> void:
 
 
 func _build_hud() -> void:
-	_hud_layer = CanvasLayer.new()
-	_hud_layer.name = "LabHUD"
-	add_child(_hud_layer)
-
-	_hud_panel = PanelContainer.new()
-	_hud_panel.position = Vector2(14, 14)
-	_hud_panel.custom_minimum_size = Vector2(310, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.08, 0.11, 0.78)
-	style.border_color = Color(0.28, 0.42, 0.56, 0.55)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	_hud_panel.add_theme_stylebox_override("panel", style)
-	_hud_layer.add_child(_hud_panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	_hud_panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Hydraulics Tank"
-	title.add_theme_font_size_override("font_size", 15)
-	vbox.add_child(title)
-
-	_stats_label = Label.new()
-	_stats_label.text = "Initializing..."
-	_stats_label.add_theme_font_size_override("font_size", 12)
-	vbox.add_child(_stats_label)
-
-	var btn_row1 := HBoxContainer.new()
-	btn_row1.add_theme_constant_override("separation", 6)
-	vbox.add_child(btn_row1)
-
-	btn_row1.add_child(_make_button("Wave Pulse [Space]", func() -> void:
-		if _domain != null:
-			_domain.trigger_solitary_wave(1.15)
-	))
-	btn_row1.add_child(_make_button("Paddle [P]", func() -> void:
-		if _domain != null:
-			_domain.paddle_enabled = not _domain.paddle_enabled
-	))
-
-	var btn_row2 := HBoxContainer.new()
-	btn_row2.add_theme_constant_override("separation", 6)
-	vbox.add_child(btn_row2)
-
-	btn_row2.add_child(_make_button("Drop Box [B]", _spawn_buoyant_body))
-	btn_row2.add_child(_make_button("Reset Still [R]", _reset_tank))
-
-	_status_label = Label.new()
-	_status_label.text = "LMB: Splash/Drag | RMB: Orbit | Wheel: Zoom\n1-6: Views | F1-F6: Debug | H: Hide HUD"
-	_status_label.add_theme_font_size_override("font_size", 11)
-	_status_label.modulate = Color(0.76, 0.84, 0.92)
-	vbox.add_child(_status_label)
+	var panel := DemoPanel.new()
+	add_child(panel)
+	_slab = panel.add_slab("Wave tank")
+	_slab.stats(["Volume", "Fastest water", "Surface height", "Steps each frame", "Floating bodies"])
+	_show_choice = _slab.choice("F1 – F6", "Show", _debug_names, 0, _set_debug_mode)
+	_slab.section("Water")
+	_paddle_button = _slab.buttons(2, [
+		["P", "Wave maker", _toggle_paddle], ["Space", "One wave", _send_wave],
+		["B", "Drop a box", _spawn_buoyant_body], ["R", "Reset", _reset_tank],
+	])[0]
+	_slab.section("Views")
+	_slab.numbered(2, VIEW_NAMES, set_camera_bookmark, "", 1)
+	_slab.keys([["Left drag", "Splash"], ["Right drag", "Orbit"], ["W A S D", "Move"], ["Wheel", "Zoom"]])
+	panel.refresh.connect(_update_hud)
 
 
-func _make_button(label_text: String, cb: Callable) -> Button:
-	var btn := Button.new()
-	btn.text = label_text
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.pressed.connect(cb)
-	return btn
+func _toggle_paddle() -> void:
+	if _domain != null:
+		_domain.paddle_enabled = not _domain.paddle_enabled
+
+
+func _send_wave() -> void:
+	if _domain != null:
+		_domain.trigger_solitary_wave(1.15)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -163,18 +118,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ke := event as InputEventKey
 		match ke.keycode:
 			KEY_SPACE:
-				if _domain != null:
-					_domain.trigger_solitary_wave(1.15)
+				_send_wave()
 			KEY_P:
-				if _domain != null:
-					_domain.paddle_enabled = not _domain.paddle_enabled
+				_toggle_paddle()
 			KEY_B:
 				_spawn_buoyant_body()
 			KEY_R:
 				_reset_tank()
-			KEY_H:
-				if _hud_panel != null:
-					_hud_panel.visible = not _hud_panel.visible
 			KEY_1:
 				set_camera_bookmark(1)
 			KEY_2:
@@ -187,18 +137,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_camera_bookmark(5)
 			KEY_6:
 				set_camera_bookmark(6)
-			KEY_F1:
-				_set_debug_mode(0)
-			KEY_F2:
-				_set_debug_mode(1)
-			KEY_F3:
-				_set_debug_mode(2)
-			KEY_F4:
-				_set_debug_mode(3)
-			KEY_F5:
-				_set_debug_mode(4)
-			KEY_F6:
-				_set_debug_mode(5)
+			KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6:
+				_set_debug_mode(ke.keycode - KEY_F1)
 
 
 func _set_debug_mode(m: int) -> void:
@@ -366,25 +306,16 @@ func _process(delta: float) -> void:
 		_cam_target += (right * pan.x - fwd * pan.z) * (4.0 * delta)
 		_update_camera_transform()
 
-	_hud_update_accum += delta
-	if _hud_update_accum >= 0.15 and _domain != null and _stats_label != null:
-		_hud_update_accum = 0.0
-		var diag: Dictionary = _domain.get_diagnostics()
-		var dbg_name: String = _debug_names[_domain.debug_mode]
-		var paddle_str: String = "ON" if _domain.paddle_enabled else "OFF"
-		_stats_label.text = (
-			"FPS: %d | Substeps: %d | Paddle: %s\n"
-			+ "Mode: %s | Bodies: %d\n"
-			+ "Vol: %.3f m3 | MaxSpd: %.3f m/s\n"
-			+ "Eta: [%.4f .. %.4f] m"
-		) % [
-			Engine.get_frames_per_second(),
-			diag["substeps"] as int,
-			paddle_str,
-			dbg_name,
-			_spawned_bodies.size(),
-			diag["total_volume_m3"] as float,
-			diag["max_speed_mps"] as float,
-			diag["min_wet_eta_m"] as float,
-			diag["max_eta_m"] as float,
-		]
+
+
+func _update_hud() -> void:
+	if _domain == null:
+		return
+	var diag: Dictionary = _domain.get_diagnostics()
+	_slab.stat("Volume", "%.3f m³" % float(diag["total_volume_m3"]))
+	_slab.stat("Fastest water", "%.3f m/s" % float(diag["max_speed_mps"]))
+	_slab.stat("Surface height", "%.4f to %.4f m" % [float(diag["min_wet_eta_m"]), float(diag["max_eta_m"])])
+	_slab.stat("Steps each frame", str(diag["substeps"]))
+	_slab.stat("Floating bodies", str(_spawned_bodies.size()))
+	_show_choice.select(_domain.debug_mode)
+	_paddle_button.active = _domain.paddle_enabled

@@ -15,6 +15,7 @@ const VIEWS: Array[Array] = [
 	[Vector3(-60.0, 45.0, 90.0), Vector3(20.0, 12.0, -60.0)],
 	[Vector3(-1.0, 7.5, 12.0), Vector3(-13.0, 1.0, -8.0)],
 ]
+const VIEW_NAMES: PackedStringArray = ["Valley", "Windsocks", "From above", "Barn"]
 const BARN: Vector3 = Vector3(-14.0, 0.0, -10.0)
 const BARN_SIZE: Vector3 = Vector3(9.0, 4.6, 6.0)
 ## One in the open, one that the barn shelters from most winds.
@@ -30,8 +31,9 @@ var sky: ProceduralSkyMaterial
 var effects: WeatherFX
 var windsocks: Array[Array] = []
 var whirlwind: WindForceZone
-var panel: PanelContainer
-var readout: Label
+var _slab: DemoSlab
+var _weather_buttons: Array[DemoButton] = []
+var _whirlwind_button: DemoButton
 var _preset: int = WeatherState.Preset.FAIR_CUMULUS
 
 
@@ -281,10 +283,6 @@ func _process(delta: float) -> void:
 	for i: int in WINDSOCKS.size():
 		_update_windsock(windsocks[i], WINDSOCKS[i], delta)
 	_follow_weather()
-	var here := wind.sample_wind(camera.global_position)
-	readout.text = "FPS %d\nWind here %.1f m/s, at 1500 m %.1f m/s\nWeather: %s%s" % [
-			Engine.get_frames_per_second(), here.length(), wind.get_mean_wind(1500.0).length(),
-			str(WeatherState.Preset.keys()[_preset]).capitalize(), " (blending)" if weather.is_transitioning() else ""]
 
 
 func _follow_weather() -> void:
@@ -335,40 +333,30 @@ func _unhandled_input(event: InputEvent) -> void:
 			trigger_shockwave()
 		elif key == KEY_V:
 			toggle_whirlwind()
-		elif key == KEY_H:
-			panel.visible = not panel.visible
 
 
 func _build_panel() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	panel = PanelContainer.new()
-	panel.position = Vector2(16.0, 16.0)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.05, 0.07, 0.1, 0.72)
-	back.set_corner_radius_all(8)
-	back.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", back)
-	layer.add_child(panel)
-	var column := VBoxContainer.new()
-	panel.add_child(column)
-	readout = Label.new()
-	column.add_child(readout)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	column.add_child(grid)
-	for i: int in WeatherState.Preset.size():
-		_add_button(grid, "%s  %s" % ["F%d" % (i + 1) if i < 7 else str((i + 1) % 10), str(WeatherState.Preset.keys()[i]).capitalize()], set_weather.bind(i))
-	_add_button(grid, "X  Shockwave", trigger_shockwave)
-	_add_button(grid, "V  Whirlwind", toggle_whirlwind)
-	var help := Label.new()
-	help.text = "1-4 views, right mouse and WASD fly, H panel"
-	column.add_child(help)
+	var panel := DemoPanel.new()
+	add_child(panel)
+	_slab = panel.add_slab("Wind and weather")
+	_slab.stats(["Wind here", "Wind at 1500 m", "Weather"])
+	_slab.section("Weather")
+	var presets: Array = []
+	var names: PackedStringArray = MenuStyle.names_of(WeatherState.Preset)
+	for i: int in names.size():
+		presets.append(["F%d" % (i + 1) if i < 7 else str((i + 1) % 10), names[i], set_weather.bind(i)])
+	_weather_buttons = _slab.buttons(2, presets)
+	_slab.section("Wind")
+	_whirlwind_button = _slab.buttons(2, [["V", "Whirlwind", toggle_whirlwind], ["X", "Shockwave", trigger_shockwave]])[0]
+	_slab.section("Views")
+	_slab.numbered(2, VIEW_NAMES, set_view)
+	_slab.keys([["Right drag", "Look"], ["W A S D", "Fly"], ["Shift", "Faster"]])
+	panel.refresh.connect(_update_panel)
 
 
-func _add_button(parent: Control, text: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(action)
-	parent.add_child(button)
+func _update_panel() -> void:
+	_slab.stat("Wind here", "%.1f m/s" % wind.sample_wind(camera.global_position).length())
+	_slab.stat("Wind at 1500 m", "%.1f m/s" % wind.get_mean_wind(1500.0).length())
+	_slab.stat("Weather", "changing" if weather.is_transitioning() else "settled")
+	DemoButton.light(_weather_buttons, _preset)
+	_whirlwind_button.active = whirlwind.enabled

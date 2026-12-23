@@ -15,7 +15,8 @@ var _room: Node3D = null
 var _bounce: BounceLight = null
 var _heading: float = 1.0
 var _plain: bool = false
-var _readout: Label = null
+var _source_buttons: Array[DemoButton] = []
+var _switches: Array[DemoButton] = [] # walking, ordinary material
 
 
 func _ready() -> void:
@@ -75,6 +76,10 @@ func toggle_compare() -> void:
 	character.show_plain(_plain)
 
 
+func toggle_walking() -> void:
+	walking = not walking
+
+
 func _process(delta: float) -> void:
 	if walking:
 		character.position.x += _heading * PACE * delta
@@ -83,7 +88,6 @@ func _process(delta: float) -> void:
 	character.rotation.y = lerp_angle(character.rotation.y, _heading * 0.5, 1.0 - exp(-delta * 3.0))
 	var at := Vector3(character.position.x, 1.05, 0.0)
 	camera.look_at_from_position(at + Vector3(0.0, 0.25, 2.35), at)
-	_readout.text = "%s, %d fps%s" % [BounceLight.NAMES[_bounce.active], Engine.get_frames_per_second(), "\nOrdinary material" if _plain else ""]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -95,34 +99,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key.keycode == KEY_C:
 		toggle_compare()
 	elif key.keycode == KEY_P:
-		walking = not walking
+		toggle_walking()
 
 
 func _build_panel() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.position = Vector2(16.0, 16.0)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.05, 0.07, 0.1, 0.72)
-	back.set_corner_radius_all(8)
-	back.set_content_margin_all(12.0)
-	panel.add_theme_stylebox_override(&"panel", back)
-	layer.add_child(panel)
-	var rows := VBoxContainer.new()
-	panel.add_child(rows)
-	_readout = Label.new()
-	rows.add_child(_readout)
-	for quality: BounceLight.Quality in BounceLight.NAMES:
-		_button(rows, "%d  %s" % [quality + 1, BounceLight.NAMES[quality]], BounceLight.choose.bind(quality))
-	_button(rows, "C  Ordinary material", toggle_compare)
-	_button(rows, "P  Stop or walk", func() -> void: walking = not walking)
+	var panel := DemoPanel.new()
+	add_child(panel)
+	var slab: DemoSlab = panel.add_slab("Light room", Control.PRESET_TOP_LEFT, 250.0)
+	slab.section("Bounced light from")
+	_source_buttons = slab.numbered(1, PackedStringArray(BounceLight.NAMES.values()), _choose)
+	slab.section("Character")
+	_switches = slab.buttons(1, [["P", "Walk", toggle_walking], ["C", "Compare with an ordinary material", toggle_compare]])
+	slab.keys([])
+	panel.refresh.connect(_update_panel)
 
 
-func _button(parent: Control, text: String, action: Callable) -> void:
-	var made := Button.new()
-	made.text = text
-	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	made.focus_mode = Control.FOCUS_NONE
-	made.pressed.connect(action)
-	parent.add_child(made)
+func _choose(source: int) -> void:
+	BounceLight.choose(source as BounceLight.Quality)
+
+
+func _update_panel() -> void:
+	DemoButton.light(_source_buttons, _bounce.active)
+	_switches[0].active = walking
+	_switches[1].active = _plain

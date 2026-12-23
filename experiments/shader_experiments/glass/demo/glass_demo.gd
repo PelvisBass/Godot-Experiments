@@ -14,13 +14,14 @@ const WINDS: Dictionary[String, Vector2] = {
 }
 ## Any colour works as a tint. These are far stronger than window glass.
 const STAINED: Array[Color] = [Color(0.75, 0.03, 0.03), Color(0.95, 0.55, 0.04), Color(0.05, 0.12, 0.75)]
+const MAP_SIZES: Array[GlassRain.Quality] = [GlassRain.Quality.LOW, GlassRain.Quality.HIGH]
 const VIEWS: Array[Dictionary] = [
 	{ "name": "By the window", "from": Vector3(0.35, 1.55, 1.75), "at": Vector3(-0.25, 1.5, -3.0) },
 	{ "name": "Close to the glass", "from": Vector3(-0.12, 1.62, 0.42), "at": Vector3(-0.2, 1.56, 0.0) },
 	{ "name": "From the garden", "from": Vector3(0.75, 1.65, -1.0), "at": Vector3(-0.1, 1.55, 0.3) },
 	{ "name": "All kinds of glass", "from": Vector3(10.2, 1.5, 4.0), "at": Vector3(10.2, 1.15, 0.0) },
 	{ "name": "Along the glass", "from": Vector3(1.15, 1.75, 0.45), "at": Vector3(-0.6, 1.5, -0.25) },
-	{ "name": "Through two windows", "from": Vector3(6.75, 1.5, 0.75), "at": Vector3(6.5, 1.35, -0.9) },
+	{ "name": "Two windows", "from": Vector3(6.75, 1.5, 0.75), "at": Vector3(6.5, 1.35, -0.9) },
 ]
 
 var rain: GlassRain = null
@@ -41,10 +42,10 @@ var _wind: int = 0
 var _yaw: float = 0.0
 var _pitch: float = 0.0
 var _looking: bool = false
-var _hud: Control = null
-var _state: Label = null
-var _rain_slider: HSlider = null
-var _tint_slider: HSlider = null
+var _slab: DemoSlab = null
+var _choices: Array[DemoChoice] = [] # glass, sky, wind, map size
+var _rain_slider: DemoSlider = null
+var _tint_slider: DemoSlider = null
 
 
 func _ready() -> void:
@@ -372,7 +373,7 @@ func go_to(number: int) -> void:
 func set_rain(amount: float) -> void:
 	rain.intensity = amount
 	fx.precipitation = amount
-	_rain_slider.set_value_no_signal(amount)
+	_rain_slider.show_value(amount)
 
 
 func set_sky(time: Daytime) -> void:
@@ -406,6 +407,10 @@ func set_wind(index: int) -> void:
 	rain.wind_along = WINDS.values()[index]
 
 
+func set_map_size(index: int) -> void:
+	rain.quality = MAP_SIZES[index]
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 		_looking = (event as InputEventMouseButton).pressed
@@ -429,9 +434,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_C:
 				rain.clear()
 			KEY_G:
-				rain.quality = GlassRain.Quality.LOW if rain.quality == GlassRain.Quality.HIGH else GlassRain.Quality.HIGH
-			KEY_H:
-				_hud.visible = not _hud.visible
+				set_map_size((MAP_SIZES.find(rain.quality) + 1) % MAP_SIZES.size())
 
 
 func _process(delta: float) -> void:
@@ -441,51 +444,40 @@ func _process(delta: float) -> void:
 			float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 	var speed: float = 3.5 if Input.is_physical_key_pressed(KEY_SHIFT) else 0.9
 	camera.position += camera.basis * step * speed * delta
-	_state.text = "Glass: %s    Wind: %s    Map: %d\nDrops: %d    Running: %d    Simulation: %.2f ms    %d fps" % [
-		(Kind.keys()[window_glass[0].kind] as String).capitalize(), WINDS.keys()[_wind], rain.quality,
-		rain.drop_count, rain.runner_count, float(rain.step_usec) / 1000.0, int(Engine.get_frames_per_second())]
 
 
 func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.position = Vector2(16.0, 16.0)
-	layer.add_child(panel)
-	_hud = panel
-	var margin := MarginContainer.new()
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 10)
-	panel.add_child(margin)
-	var box := VBoxContainer.new()
-	margin.add_child(box)
-	_state = Label.new()
-	box.add_child(_state)
-	_rain_slider = _slider(box, "Rain", 0.0, 1.0, set_rain)
-	_tint_slider = _slider(box, "Tint strength", 0.0, 3.0, func(value: float) -> void:
+	var panel := DemoPanel.new()
+	add_child(panel)
+	_slab = panel.add_slab("Glass and rain")
+	_slab.stats(["Drops", "Running down", "Simulation"])
+	var sizes: PackedStringArray = PackedStringArray()
+	for map_size: GlassRain.Quality in MAP_SIZES:
+		sizes.append("%d × %d" % [map_size, map_size])
+	_choices = [
+		_slab.choice("T", "Glass", MenuStyle.names_of(Kind), window_glass[0].kind, set_window),
+		_slab.choice("N", "Sky", MenuStyle.names_of(Daytime), sky_time, set_sky),
+		_slab.choice("V", "Wind", PackedStringArray(WINDS.keys()), _wind, set_wind),
+		_slab.choice("G", "Map size", sizes, MAP_SIZES.find(rain.quality), set_map_size),
+	]
+	_rain_slider = _slab.slider("Rain", DemoSlider.new(0.0, 1.0, 0.01, 0.0, "%.0f%%", 100.0), set_rain)
+	_tint_slider = _slab.slider("Tint", DemoSlider.new(0.0, 3.0, 0.01, 1.0), func(value: float) -> void:
 		for glass: GlassMaterial in window_glass:
 			glass.tint_strength = value)
-	_tint_slider.set_value_no_signal(1.0)
-	var help := Label.new()
-	help.modulate = Color(1.0, 1.0, 1.0, 0.7)
-	help.text = "1-6 views   T glass   N day / dusk / night   V wind\nC wipe dry   G map size   H hide   WASD QE, right mouse"
-	box.add_child(help)
+	_slab.buttons(1, [["C", "Wipe the window dry", rain.clear]])
+	_slab.section("Views")
+	var names: PackedStringArray = PackedStringArray()
+	for view: Dictionary in VIEWS:
+		names.append(view["name"])
+	_slab.numbered(2, names, go_to, "", 1)
+	_slab.keys([["Right drag", "Look"], ["W A S D", "Move"], ["Shift", "Faster"]])
+	panel.refresh.connect(_update_hud)
 
 
-func _slider(parent: Control, title: String, low: float, high: float, changed: Callable) -> HSlider:
-	var row := HBoxContainer.new()
-	parent.add_child(row)
-	var label := Label.new()
-	label.text = title
-	label.custom_minimum_size.x = 110.0
-	row.add_child(label)
-	var slider := HSlider.new()
-	slider.min_value = low
-	slider.max_value = high
-	slider.step = 0.01
-	slider.custom_minimum_size.x = 220.0
-	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	slider.focus_mode = Control.FOCUS_NONE
-	slider.value_changed.connect(changed)
-	row.add_child(slider)
-	return slider
+func _update_hud() -> void:
+	_slab.stat("Drops", str(rain.drop_count))
+	_slab.stat("Running down", str(rain.runner_count))
+	_slab.stat("Simulation", "%.2f ms" % (float(rain.step_usec) / 1000.0))
+	var chosen: Array[int] = [window_glass[0].kind, sky_time, _wind, MAP_SIZES.find(rain.quality)]
+	for i: int in chosen.size():
+		_choices[i].select(chosen[i])

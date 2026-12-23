@@ -95,7 +95,7 @@ decanter) are included.
 | :--- | :--- |
 | Left drag / right drag / scroll | Grab and shake / orbit / zoom |
 | `Q` `E`, `A` `D` | Tilt, spin |
-| `Space`, `B`, `F` | Shake, auto-rock, drop a physics bottle |
+| `Space`, `B`, `F` | Shake, rock by itself, drop a physics bottle |
 | `1`–`6`, `V`, `R`, `H` | Liquid, line-up view, reset, hide panel |
 
 ## Measured

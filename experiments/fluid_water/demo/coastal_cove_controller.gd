@@ -16,9 +16,15 @@ var _cove_root: Node3D
 var _sun: DirectionalLight3D
 var _terrain_mat: ShaderMaterial
 
-var _hud_layer: CanvasLayer
-var _hud_panel: PanelContainer
-var _stats_label: Label
+const VIEW_NAMES: Array[String] = [
+	"Overview", "Waterfall", "River mouth", "Beach", "Headland", "Low angle", "Under water", "Waterline",
+]
+
+var _slab: DemoSlab
+var _sea_choice: DemoChoice
+var _quality_choice: DemoChoice
+var _show_choice: DemoChoice
+var _switches: Array[DemoButton] = [] # river, rain, stylised
 
 var _cam_target: Vector3 = Vector3(-1.5, 0.8, 0.5)
 var _cam_yaw: float = 0.92
@@ -35,17 +41,11 @@ var _rain_on: bool = false
 var _quality_idx: int = 2 # 0=Low, 1=Med, 2=High, 3=Ultra
 var _rain_particles: GPUParticles3D
 var _spawned_bodies: Array[RigidBody3D] = []
-var _hud_accum: float = 0.0
 
-var _sea_state_names: PackedStringArray = PackedStringArray(["Calm", "Coastal Swell", "Storm Surf"])
+var _sea_state_names: PackedStringArray = PackedStringArray(["Calm", "Swell", "Storm"])
 var _quality_names: PackedStringArray = PackedStringArray(["Low", "Medium", "High", "Ultra"])
 var _debug_names: PackedStringArray = PackedStringArray([
-	"Shaded + 3D SSFR",
-	"Depth (h)",
-	"Velocity (u,v)",
-	"Surface Normals",
-	"Opaque Depth",
-	"Bed Elevation (B)",
+	"Finished picture", "Depth", "Velocity", "Normals", "Depth behind", "Ground height",
 ])
 
 
@@ -155,64 +155,27 @@ func _apply_sea_state(idx: int) -> void:
 
 
 func _build_hud() -> void:
-	_hud_layer = CanvasLayer.new()
-	_hud_layer.name = "CoveHUD"
-	add_child(_hud_layer)
-
-	_hud_panel = PanelContainer.new()
-	_hud_panel.position = Vector2(14, 14)
-	_hud_panel.custom_minimum_size = Vector2(340, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.08, 0.11, 0.80)
-	style.border_color = Color(0.28, 0.50, 0.68, 0.55)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	_hud_panel.add_theme_stylebox_override("panel", style)
-	_hud_layer.add_child(_hud_panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	_hud_panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Coastal Cove"
-	title.add_theme_font_size_override("font_size", 14)
-	vbox.add_child(title)
-
-	_stats_label = Label.new()
-	_stats_label.text = "Initializing..."
-	_stats_label.add_theme_font_size_override("font_size", 12)
-	vbox.add_child(_stats_label)
-
-	var r1 := HBoxContainer.new()
-	r1.add_theme_constant_override("separation", 6)
-	vbox.add_child(r1)
-	r1.add_child(_make_btn("Sea State [G]", func() -> void: _apply_sea_state(_sea_state_idx + 1)))
-	r1.add_child(_make_btn("River [V]", _toggle_river))
-	r1.add_child(_make_btn("Rain [N]", _toggle_rain))
-
-	var r2 := HBoxContainer.new()
-	r2.add_theme_constant_override("separation", 6)
-	vbox.add_child(r2)
-	r2.add_child(_make_btn("Drop Raft [B]", _spawn_raft))
-	r2.add_child(_make_btn("Stylized [Y]", _toggle_stylized))
-	r2.add_child(_make_btn("Tier [Q]", _cycle_quality))
-
-	var hint := Label.new()
-	hint.text = "1: Overview | 2: Waterfall | 3: Estuary | 4: Beach\n5: Headland | 6: Grazing | 7: Underwater | 8: Waterline\nLMB: Splash | RMB: Orbit | Arrows: Pan | F1-F6: Debug"
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.modulate = Color(0.76, 0.86, 0.94)
-	vbox.add_child(hint)
+	var panel := DemoPanel.new()
+	add_child(panel)
+	_slab = panel.add_slab("Coastal cove")
+	_slab.stats(["Fastest water", "Surface height", "Camera under water"])
+	_sea_choice = _slab.choice("G", "Sea", _sea_state_names, _sea_state_idx, _apply_sea_state)
+	_quality_choice = _slab.choice("Q", "Quality", _quality_names, _quality_idx, _set_quality)
+	_show_choice = _slab.choice("F1 – F6", "Show", _debug_names, 0, _set_debug_mode)
+	_slab.section("Water")
+	_switches = _slab.buttons(3, [
+		["V", "River", _toggle_river], ["N", "Rain", _toggle_rain], ["Y", "Stylised", _toggle_stylized],
+	])
+	_slab.buttons(2, [["B", "Drop a raft", _spawn_raft], ["R", "Reset", _reset_cove]])
+	_slab.section("Views")
+	_slab.numbered(2, VIEW_NAMES, set_camera_bookmark, "", 1)
+	_slab.keys([["Left drag", "Splash"], ["Right drag", "Orbit"], ["Arrows", "Move"]])
+	panel.refresh.connect(_update_hud)
 
 
-func _make_btn(txt: String, cb: Callable) -> Button:
-	var b := Button.new()
-	b.text = txt
-	b.focus_mode = Control.FOCUS_NONE
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.pressed.connect(cb)
-	return b
+func _set_debug_mode(mode: int) -> void:
+	if _domain != null:
+		_domain.debug_mode = mode
 
 
 func _toggle_river() -> void:
@@ -233,8 +196,8 @@ func _toggle_stylized() -> void:
 		_domain.stylized_mode = not _domain.stylized_mode
 
 
-func _cycle_quality() -> void:
-	_quality_idx = (_quality_idx + 1) % 4
+func _set_quality(index: int) -> void:
+	_quality_idx = index % _quality_names.size()
 	if _domain != null:
 		_domain.set_quality_tier(_quality_idx)
 
@@ -273,12 +236,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_V: _toggle_river()
 			KEY_N: _toggle_rain()
 			KEY_Y: _toggle_stylized()
-			KEY_Q: _cycle_quality()
+			KEY_Q: _set_quality(_quality_idx + 1)
 			KEY_B: _spawn_raft()
 			KEY_R: _reset_cove()
-			KEY_H:
-				if _hud_panel != null:
-					_hud_panel.visible = not _hud_panel.visible
 			KEY_1: set_camera_bookmark(1)
 			KEY_2: set_camera_bookmark(2)
 			KEY_3: set_camera_bookmark(3)
@@ -287,18 +247,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_6: set_camera_bookmark(6)
 			KEY_7: set_camera_bookmark(7)
 			KEY_8: set_camera_bookmark(8)
-			KEY_F1:
-				if _domain != null: _domain.debug_mode = 0
-			KEY_F2:
-				if _domain != null: _domain.debug_mode = 1
-			KEY_F3:
-				if _domain != null: _domain.debug_mode = 2
-			KEY_F4:
-				if _domain != null: _domain.debug_mode = 3
-			KEY_F5:
-				if _domain != null: _domain.debug_mode = 4
-			KEY_F6:
-				if _domain != null: _domain.debug_mode = 5
+			KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6: _set_debug_mode(ke.keycode - KEY_F1)
 
 
 func set_camera_bookmark(idx: int) -> void:
@@ -441,24 +390,19 @@ func _process(delta: float) -> void:
 		_cam_target += (right * pan.x - fwd * pan.z) * (10.0 * delta)
 		_update_camera_transform()
 
-	_hud_accum += delta
-	if _hud_accum >= 0.15 and _domain != null and _stats_label != null:
-		_hud_accum = 0.0
-		var diag: Dictionary = _domain.get_diagnostics()
-		var sfx: Dictionary = _domain.get_sfx_metrics(_camera.global_position if _camera != null else Vector3.ZERO)
-		_stats_label.text = (
-			"FPS: %d | Tier: %s | Sea: %s | Rain: %s\n"
-			+ "Style: %s | Subm: %.0f%% | FlowSFX: %.2f\n"
-			+ "MaxSpd: %.2f m/s | Eta: [%.2f .. %.2f] m"
-		) % [
-			Engine.get_frames_per_second(),
-			_quality_names[_quality_idx],
-			_sea_state_names[_sea_state_idx],
-			"ON" if _rain_on else "OFF",
-			"Stylized" if _domain.stylized_mode else _debug_names[_domain.debug_mode],
-			(sfx["submerged_ratio"] as float) * 100.0,
-			sfx["flow_energy"] as float,
-			diag["max_speed_mps"] as float,
-			diag["min_wet_eta_m"] as float,
-			diag["max_eta_m"] as float,
-		]
+
+
+func _update_hud() -> void:
+	if _domain == null:
+		return
+	var diag: Dictionary = _domain.get_diagnostics()
+	var sfx: Dictionary = _domain.get_sfx_metrics(_camera.global_position if _camera != null else Vector3.ZERO)
+	_slab.stat("Fastest water", "%.1f m/s" % float(diag["max_speed_mps"]))
+	_slab.stat("Surface height", "%.2f to %.2f m" % [float(diag["min_wet_eta_m"]), float(diag["max_eta_m"])])
+	_slab.stat("Camera under water", "%.0f%%" % (float(sfx["submerged_ratio"]) * 100.0))
+	_sea_choice.select(_sea_state_idx)
+	_quality_choice.select(_quality_idx)
+	_show_choice.select(_domain.debug_mode)
+	_switches[0].active = _river_on
+	_switches[1].active = _rain_on
+	_switches[2].active = _domain.stylized_mode

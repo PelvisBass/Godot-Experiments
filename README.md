@@ -6,22 +6,24 @@ Free to use under the [MIT licence](LICENSE).
 
 <table>
   <tr>
-    <td align="center"><a href="#strand-hair"><img src="docs/images/thumb_hair.jpg" alt="Strand hair"><br>Strand hair</a></td>
-    <td align="center"><a href="#fluid-water"><img src="docs/images/thumb_water.jpg" alt="Fluid water"><br>Fluid water</a></td>
-    <td align="center"><a href="#bottle-liquid"><img src="docs/images/thumb_bottles.jpg" alt="Bottle liquid"><br>Bottle liquid</a></td>
-    <td align="center"><a href="#grass-and-trees"><img src="docs/images/thumb_grass.jpg" alt="Grass"><br>Grass</a></td>
+    <td align="center" width="33%"><a href="#strand-hair"><img src="docs/images/thumb_hair.jpg" width="100%" alt="Strand hair"><br><sub>Strand hair</sub></a></td>
+    <td align="center" width="33%"><a href="#fluid-water"><img src="docs/images/thumb_water.jpg" width="100%" alt="Fluid water"><br><sub>Fluid water</sub></a></td>
+    <td align="center" width="33%"><a href="#bottle-liquid"><img src="docs/images/thumb_bottles.jpg" width="100%" alt="Bottle liquid"><br><sub>Bottle liquid</sub></a></td>
   </tr>
   <tr>
-    <td align="center"><a href="#grass-and-trees"><img src="docs/images/thumb_forest.jpg" alt="Impostor forest"><br>Impostor forest</a></td>
-    <td align="center"><a href="#weather-effects"><img src="docs/images/thumb_weather_fx.jpg" alt="Weather effects"><br>Weather effects</a></td>
-    <td align="center"><a href="#wind-and-weather"><img src="docs/images/thumb_weather.jpg" alt="Wind and weather"><br>Wind and weather</a></td>
-    <td align="center"><a href="#volumetric-clouds"><img src="docs/images/thumb_clouds.jpg" alt="Volumetric clouds"><br>Volumetric clouds</a></td>
+    <td align="center" width="33%"><a href="#grass-and-trees"><img src="docs/images/thumb_grass.jpg" width="100%" alt="Grass"><br><sub>Grass</sub></a></td>
+    <td align="center" width="33%"><a href="#grass-and-trees"><img src="docs/images/thumb_forest.jpg" width="100%" alt="Impostor forest"><br><sub>Impostor forest</sub></a></td>
+    <td align="center" width="33%"><a href="#weather-effects"><img src="docs/images/thumb_weather_fx.jpg" width="100%" alt="Weather effects"><br><sub>Weather effects</sub></a></td>
   </tr>
   <tr>
-    <td align="center"><a href="#retroreflection"><img src="docs/images/thumb_shaders.jpg" alt="Retroreflection"><br>Retroreflection</a></td>
-    <td align="center"><a href="#glass-and-rain"><img src="docs/images/thumb_glass.jpg" alt="Glass and rain"><br>Glass and rain</a></td>
-    <td align="center"><a href="#active-ragdoll"><img src="docs/images/thumb_ragdoll.jpg" alt="Active ragdoll"><br>Active ragdoll</a></td>
-    <td align="center"><a href="#anime-shader"><img src="docs/images/thumb_anime.jpg" alt="Anime shader"><br>Anime shader</a></td>
+    <td align="center" width="33%"><a href="#wind-and-weather"><img src="docs/images/thumb_weather.jpg" width="100%" alt="Wind and weather"><br><sub>Wind and weather</sub></a></td>
+    <td align="center" width="33%"><a href="#volumetric-clouds"><img src="docs/images/thumb_clouds.jpg" width="100%" alt="Volumetric clouds"><br><sub>Volumetric clouds</sub></a></td>
+    <td align="center" width="33%"><a href="#retroreflection"><img src="docs/images/thumb_shaders.jpg" width="100%" alt="Retroreflection"><br><sub>Retro&shy;reflection</sub></a></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><a href="#glass-and-rain"><img src="docs/images/thumb_glass.jpg" width="100%" alt="Glass and rain"><br><sub>Glass and rain</sub></a></td>
+    <td align="center" width="33%"><a href="#active-ragdoll"><img src="docs/images/thumb_ragdoll.jpg" width="100%" alt="Active ragdoll"><br><sub>Active ragdoll</sub></a></td>
+    <td align="center" width="33%"><a href="#anime-shader"><img src="docs/images/thumb_anime.jpg" width="100%" alt="Anime shader"><br><sub>Anime shader</sub></a></td>
   </tr>
 </table>
 
@@ -30,7 +32,7 @@ Free to use under the [MIT licence](LICENSE).
 1. Clone the repository and open it in **Godot 4.8** (Forward+ renderer, Jolt physics).
 2. Let the first import finish.
 3. Press **F5** for the menu and pick a demo. In a demo, `Esc` pauses it and leads back. You can also open any demo's
-   scene and press **F6**.
+   scene and press **F6**. Every demo lists its controls on the left; `H` hides them.
 
 ![The menu: a village in a storm fills the screen, with a row of demos below it](docs/images/menu.jpg)
 
@@ -75,7 +77,7 @@ Hair simulated and drawn as individual strands on the GPU, for one close-up char
 
 ## Fluid water
 
-![A coastal cove with a waterfall, surf and rocks](docs/images/fluid_water.jpg)
+![A coastal cove, a waterfall close up, surf between rocks, and the view under water](docs/images/fluid_water.jpg)
 
 Water that is simulated rather than animated: a shallow-water solver on the GPU, with 3D particles wherever water
 leaves the surface.
@@ -94,7 +96,7 @@ and breakers) and `lab_tank_demo.tscn` (accuracy). Left drag splashes, right dra
 
 ## Bottle liquid
 
-![Six bottles of different drinks on a counter, and one being tipped](docs/images/bottle_liquid.jpg)
+![Six bottles of different drinks, one being tipped, and the foam from the side and from above](docs/images/bottle_liquid.jpg)
 
 Glass bottles with liquid that sloshes and keeps its volume at any angle, ray traced in one draw call.
 
@@ -112,7 +114,7 @@ Glass bottles with liquid that sloshes and keeps its volume at any angle, ray tr
 
 ## Grass and trees
 
-![A windy meadow in summer and autumn colours, with grass close up](docs/images/grass.jpg)
+![A meadow in summer, in autumn, close up, and in the painted style](docs/images/grass.jpg)
 
 Grass made of real curved blades, not textured cards.
 
@@ -120,7 +122,7 @@ Grass made of real curved blades, not textured cards.
 - Grass is pushed aside and trampled by moving objects and shockwaves
 - Four styles: meadow, reed, autumn and painterly
 
-![A large forest, with mesh trees and impostors side by side in a clearing](docs/images/forest.jpg)
+![A large forest, and mesh trees beside impostors from the front, from above and from below](docs/images/forest.jpg)
 
 Forests where distant trees become two triangles each.
 
@@ -137,7 +139,7 @@ Forests where distant trees become two triangles each.
 
 ## Weather effects
 
-![A village square in a thunderstorm, and the same village under snow](docs/images/weather_fx.jpg)
+![A village in a thunderstorm, under snow, from above, and a dry shed while it rains outside](docs/images/weather_fx.jpg)
 
 What weather does to a scene, on any mesh, without preparing it.
 
@@ -155,7 +157,7 @@ weather, `N` time of day, `L` lightning, `B` roll a ball, `T` speed up the groun
 
 ## Wind and weather
 
-![A windsock in a meadow under clouds, in fair weather and overcast](docs/images/weather.jpg)
+![A windsock in fair weather and under a closed sky, the valley from above, and a barn that shelters from the wind](docs/images/weather.jpg)
 
 One wind and one weather state that grass, trees, hair, water and clouds can all follow.
 
@@ -170,7 +172,7 @@ One wind and one weather state that grass, trees, hair, water and clouds can all
 
 ## Volumetric clouds
 
-![Clouds seen from above, from the ground and at dusk](docs/images/volumetric_clouds.jpg)
+![Clouds from above, from the ground, at dusk, and thunderheads](docs/images/volumetric_clouds.jpg)
 
 Ray-marched clouds on a curved planet that the camera can fly below, through and above.
 

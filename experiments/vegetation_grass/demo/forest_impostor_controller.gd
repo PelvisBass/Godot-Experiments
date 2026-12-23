@@ -36,13 +36,7 @@ var _inspect_impostor_center: Vector3 = Vector3(6.2, 4.2, 0.0)
 
 var _debug_mode: int = 0
 var _debug_names: Array[String] = [
-	"0: Final PBR",
-	"1: Single-Frame (No Blend)",
-	"2: Barycentric RGB",
-	"3: Octa Cell ID",
-	"4: World Normals",
-	"5: Baked Depth",
-	"6: LOD State (3D vs Imp)",
+	"Finished picture", "One picture only", "Blend weights", "Picture number", "Normals", "Depth", "Mesh or impostor",
 ]
 
 var _orbit_active: bool = false
@@ -60,29 +54,28 @@ var _mouse_captured: bool = false
 var _move_speed: float = 18.0
 
 # HUD references
-var _hud_layer: CanvasLayer = null
-var _stats_label: Label = null
-var _debug_label: Label = null
-var _atlas_panel: PanelContainer = null
+var _panel: DemoPanel = null
+var _slab: DemoSlab = null
+var _show_choice: DemoChoice = null
+var _switches: Array[DemoButton] = [] # orbit, moving sun, atlas
+var _atlas_slab: DemoSlab = null
 var _atlas_rect: TextureRect = null
-var _atlas_title: Label = null
-var _atlas_crosshair: ColorRect = null
-var _status_banner: Label = null
+var _atlas_crosshair: Control = null
 
 var _bookmarks: Array[Dictionary] = [
-	{"name": "1: 3D vs Impostor (Front)", "pos": Vector3(0.0, 5.4, 21.0), "target": Vector3(0.0, 5.6, 1.5)},
-	{"name": "2: Close-Up Trunk Grounding", "pos": Vector3(5.8, 1.8, 8.6), "target": Vector3(5.8, 2.8, 1.5)},
-	{"name": "3: Overhead Hemisphere", "pos": Vector3(0.0, 26.0, 7.0), "target": Vector3(0.0, 4.5, -2.5)},
-	{"name": "4: 12,000-Tree Valley Panorama", "pos": Vector3(-22.0, 32.0, 62.0), "target": Vector3(14.0, 10.0, -95.0)},
-	{"name": "5: Close-Up Diagonal Both", "pos": Vector3(1.0, 2.0, 12.5), "target": Vector3(0.0, 3.6, 1.5)},
-	{"name": "6: High Aerial 12,000 Trees", "pos": Vector3(0.0, 115.0, 165.0), "target": Vector3(0.0, 8.0, -60.0)},
+	{"name": "Side by side", "pos": Vector3(0.0, 5.4, 21.0), "target": Vector3(0.0, 5.6, 1.5)},
+	{"name": "Foot of the tree", "pos": Vector3(5.8, 1.8, 8.6), "target": Vector3(5.8, 2.8, 1.5)},
+	{"name": "From above", "pos": Vector3(0.0, 26.0, 7.0), "target": Vector3(0.0, 4.5, -2.5)},
+	{"name": "Valley", "pos": Vector3(-22.0, 32.0, 62.0), "target": Vector3(14.0, 10.0, -95.0)},
+	{"name": "From below", "pos": Vector3(1.0, 2.0, 12.5), "target": Vector3(0.0, 3.6, 1.5)},
+	{"name": "High above", "pos": Vector3(0.0, 115.0, 165.0), "target": Vector3(0.0, 8.0, -60.0)},
 ]
 
 
 func _ready() -> void:
 	_setup_lighting()
 	_build_hud()
-	_set_banner("Baking / loading 12x12 Extended-Hemisphere Octahedral Impostors...")
+	_panel.note("Preparing the trees. The first time takes a while")
 
 	wind_field = GlobalWindField.get_or_create(get_tree())
 	wind_field.wind_direction = Vector2(0.86, 0.51)
@@ -116,7 +109,7 @@ func _ready() -> void:
 	_build_turntable_inspection_pairs()
 	_populate_forest_valley()
 	_refresh_atlas_preview()
-	_set_banner("")
+	_panel.note("")
 	jump_to_bookmark(0)
 
 
@@ -227,12 +220,12 @@ func _build_turntable_inspection_pairs() -> void:
 	add_child(inspect_root)
 
 	# Pair 1: Coastal Pine — Left = Real 3D (3.4k tris), Right = 2-Tri Impostor
-	_spawn_inspection_pair(inspect_root, "Coastal Pine", _pine_scene, _pine_data, Vector3(-5.8, 0.0, 1.5), Vector3(5.8, 0.0, 1.5))
+	_spawn_inspection_pair(inspect_root, "Coastal pine", _pine_scene, _pine_data, Vector3(-5.8, 0.0, 1.5), Vector3(5.8, 0.0, 1.5))
 	if _pine_data != null:
 		_inspect_impostor_center = Vector3(5.8, _pine_data.bounding_center.y, 1.5)
 
 	# Pair 2: Woodland Oak — offset in background-left/right
-	_spawn_inspection_pair(inspect_root, "Woodland Oak", _oak_scene, _oak_data, Vector3(-13.5, 0.0, -9.5), Vector3(13.5, 0.0, -9.5))
+	_spawn_inspection_pair(inspect_root, "Woodland oak", _oak_scene, _oak_data, Vector3(-13.5, 0.0, -9.5), Vector3(13.5, 0.0, -9.5))
 
 
 func _spawn_inspection_pair(
@@ -275,20 +268,21 @@ func _spawn_inspection_pair(
 	_inspect_impostor_mats.append(imp_mat)
 
 	# Crisp floating 3D labels above the ground in front of each tree
-	_spawn_3d_label(parent, "%s: mesh" % label_prefix, hero_mi.position + Vector3(0.0, 0.6, 3.8), Color(0.55, 1.0, 0.55))
-	_spawn_3d_label(parent, "%s: impostor, 2 triangles" % label_prefix, imp_mi.position + Vector3(0.0, 0.6, 3.8), Color(0.45, 0.92, 1.0))
+	_spawn_3d_label(parent, "%s: mesh" % label_prefix, hero_mi.position + Vector3(0.0, 0.6, 3.8))
+	_spawn_3d_label(parent, "%s: impostor, 2 triangles" % label_prefix, imp_mi.position + Vector3(0.0, 0.6, 3.8))
 
 
-func _spawn_3d_label(parent: Node3D, text_str: String, pos: Vector3, col: Color) -> void:
+func _spawn_3d_label(parent: Node3D, text_str: String, pos: Vector3) -> void:
 	var lbl := Label3D.new()
 	lbl.text = text_str
 	lbl.position = pos
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.pixel_size = 0.008
 	lbl.font_size = 42
-	lbl.modulate = col
-	lbl.outline_size = 8
-	lbl.outline_modulate = Color(0.04, 0.05, 0.04, 0.95)
+	lbl.font = MenuStyle.font(650)
+	lbl.modulate = MenuStyle.INK
+	lbl.outline_size = 12
+	lbl.outline_modulate = Color(0.035, 0.04, 0.055, 0.7)
 	parent.add_child(lbl)
 
 
@@ -336,47 +330,39 @@ func set_debug_mode(mode_idx: int) -> void:
 		m.set_shader_parameter("debug_mode", _debug_mode)
 	for m: ShaderMaterial in _inspect_hero_mats:
 		m.set_shader_parameter("debug_mode", _debug_mode)
-	if _debug_label != null:
-		_debug_label.text = "Debug View: " + _debug_names[_debug_mode]
 
 
 func cycle_debug_mode() -> void:
 	set_debug_mode((_debug_mode + 1) % _debug_names.size())
 
 
-func cycle_atlas_channel() -> void:
-	_atlas_channel_idx = (_atlas_channel_idx + 1) % 3
+func show_atlas_channel(channel: int) -> void:
+	_atlas_channel_idx = channel
 	_refresh_atlas_preview()
 
 
-func toggle_atlas_species() -> void:
-	_atlas_species_idx = 1 - _atlas_species_idx
+func show_atlas_species(species: int) -> void:
+	_atlas_species_idx = species
 	_refresh_atlas_preview()
 
 
 func toggle_atlas_preview() -> void:
 	_atlas_preview_visible = not _atlas_preview_visible
-	if _atlas_panel != null:
-		_atlas_panel.visible = _atlas_preview_visible
+	_atlas_slab.wanted = _atlas_preview_visible
+
+
+func toggle_orbit() -> void:
+	_orbit_active = not _orbit_active
+
+
+func toggle_sun() -> void:
+	_sun_orbit_active = not _sun_orbit_active
 
 
 func _refresh_atlas_preview() -> void:
-	if _atlas_rect == null or _atlas_title == null:
-		return
 	var data: OctahedralImpostorData = _pine_data if _atlas_species_idx == 0 else _oak_data
-	if data == null:
-		return
-	var sp_name: String = "Coastal Pine" if _atlas_species_idx == 0 else "Woodland Oak"
-	match _atlas_channel_idx:
-		0:
-			_atlas_rect.texture = data.albedo_alpha_texture
-			_atlas_title.text = "12x12 Atlas: %s Albedo+Alpha" % sp_name
-		1:
-			_atlas_rect.texture = data.normal_depth_texture
-			_atlas_title.text = "12x12 Atlas: %s Normal+Depth" % sp_name
-		_:
-			_atlas_rect.texture = data.orm_sss_texture
-			_atlas_title.text = "12x12 Atlas: %s AO/Rough/SSS" % sp_name
+	if data != null:
+		_atlas_rect.texture = [data.albedo_alpha_texture, data.normal_depth_texture, data.orm_sss_texture][_atlas_channel_idx]
 
 
 func trigger_center_shockwave() -> void:
@@ -433,8 +419,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F6: set_debug_mode(5)
 			KEY_F7: set_debug_mode(6)
 			KEY_P: toggle_atlas_preview()
-			KEY_R: _orbit_active = not _orbit_active
-			KEY_T: _sun_orbit_active = not _sun_orbit_active
+			KEY_R: toggle_orbit()
+			KEY_T: toggle_sun()
 			KEY_X: trigger_center_shockwave()
 
 
@@ -443,7 +429,6 @@ func _process(delta: float) -> void:
 	_update_sun(delta)
 	_sync_standalone_materials()
 	_update_atlas_crosshair()
-	_update_hud_stats()
 
 
 func _update_camera(delta: float) -> void:
@@ -514,215 +499,60 @@ func _update_atlas_crosshair() -> void:
 	var d: Vector3 = (camera.global_position - _inspect_impostor_center).normalized()
 	var oct_uv: Vector2 = OctahedralImpostorBaker.hemi_octa_encode(d)
 	var sz: Vector2 = _atlas_rect.size
-	_atlas_crosshair.position = Vector2(oct_uv.x * sz.x - 5.0, oct_uv.y * sz.y - 5.0)
+	_atlas_crosshair.position = Vector2(oct_uv.x * sz.x, oct_uv.y * sz.y)
 
 
-func _update_hud_stats() -> void:
-	if _stats_label == null:
-		return
-	var fps: int = int(Engine.get_frames_per_second())
-	var f_st: Dictionary = forest_field.get_stats() if forest_field != null else {"total_trees": 0, "active_hero_chunks": 0, "total_hero_chunks": 0, "shadow_imp_tiles": 0, "total_imp_tiles": 0}
-	_stats_label.text = (
-		"FPS: %d  |  Trees: %d (12x12 Ext-Octa)\n"
-		+ "Hero Chunks: %d/%d  |  Shadow Imp Tiles: %d/%d\n"
-		+ "1-6: Views | F1-F7/G: Debug | R: Orbit | T: Sun | P: Atlas"
-	) % [
-		fps,
-		int(f_st["total_trees"]),
-		int(f_st["active_hero_chunks"]),
-		int(f_st["total_hero_chunks"]),
-		int(f_st["shadow_imp_tiles"]),
-		int(f_st["total_imp_tiles"]),
-	]
-
-
-func _set_banner(msg: String) -> void:
-	if _status_banner != null:
-		_status_banner.text = msg
-		_status_banner.visible = not msg.is_empty()
+func _update_hud() -> void:
+	if forest_field != null:
+		var st: Dictionary = forest_field.get_stats()
+		_slab.stat("Trees", str(st["total_trees"]))
+		_slab.stat("Chunks with meshes", "%d of %d" % [st["active_hero_chunks"], st["total_hero_chunks"]])
+		_slab.stat("Tiles casting shadows", "%d of %d" % [st["shadow_imp_tiles"], st["total_imp_tiles"]])
+	_show_choice.select(_debug_mode)
+	_switches[0].active = _orbit_active
+	_switches[1].active = _sun_orbit_active
+	_switches[2].active = _atlas_preview_visible
 
 
 func _build_hud() -> void:
-	_hud_layer = CanvasLayer.new()
-	add_child(_hud_layer)
-
-	# Top-left controls & debug HUD
-	var panel := PanelContainer.new()
-	panel.position = Vector2(14, 14)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.08, 0.08, 0.80)
-	style.corner_radius_top_left = 8
-	style.corner_radius_top_right = 8
-	style.corner_radius_bottom_left = 8
-	style.corner_radius_bottom_right = 8
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
-	panel.add_theme_stylebox_override("panel", style)
-	_hud_layer.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Forest with Impostors"
-	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color(0.76, 0.96, 0.84))
-	vbox.add_child(title)
-
-	_stats_label = Label.new()
-	_stats_label.add_theme_font_size_override("font_size", 12)
-	_stats_label.add_theme_color_override("font_color", Color(0.88, 0.92, 0.90))
-	vbox.add_child(_stats_label)
-
-	_debug_label = Label.new()
-	_debug_label.text = "Debug View: " + _debug_names[0]
-	_debug_label.add_theme_font_size_override("font_size", 12)
-	_debug_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
-	vbox.add_child(_debug_label)
-
-	# Camera bookmarks row
-	var cam_row := HBoxContainer.new()
-	cam_row.add_theme_constant_override("separation", 4)
-	vbox.add_child(cam_row)
-	for i: int in range(_bookmarks.size()):
-		var btn := Button.new()
-		btn.text = str(i + 1)
-		btn.tooltip_text = str(_bookmarks[i]["name"])
-		btn.focus_mode = Control.FOCUS_NONE
-		var idx_c: int = i
-		btn.pressed.connect(func() -> void: jump_to_bookmark(idx_c))
-		cam_row.add_child(btn)
-
-	# 7 Debug views grid (2 clean rows)
-	var dbg_row1 := HBoxContainer.new()
-	dbg_row1.add_theme_constant_override("separation", 4)
-	vbox.add_child(dbg_row1)
-	var dbg_short1: Array[String] = ["PBR", "1-Frame", "BaryRGB", "CellID"]
-	for i: int in range(dbg_short1.size()):
-		var btn := Button.new()
-		btn.text = dbg_short1[i]
-		btn.focus_mode = Control.FOCUS_NONE
-		var idx_c: int = i
-		btn.pressed.connect(func() -> void: set_debug_mode(idx_c))
-		dbg_row1.add_child(btn)
-
-	var dbg_row2 := HBoxContainer.new()
-	dbg_row2.add_theme_constant_override("separation", 4)
-	vbox.add_child(dbg_row2)
-	var dbg_short2: Array[String] = ["Normals", "Depth", "LOD State"]
-	for i: int in range(dbg_short2.size()):
-		var btn := Button.new()
-		btn.text = dbg_short2[i]
-		btn.focus_mode = Control.FOCUS_NONE
-		var idx_c: int = 4 + i
-		btn.pressed.connect(func() -> void: set_debug_mode(idx_c))
-		dbg_row2.add_child(btn)
-
-	# Action toggles row
-	var act_row := HBoxContainer.new()
-	act_row.add_theme_constant_override("separation", 4)
-	vbox.add_child(act_row)
-
-	var orb_btn := Button.new()
-	orb_btn.text = "Orbit (R)"
-	orb_btn.focus_mode = Control.FOCUS_NONE
-	orb_btn.pressed.connect(func() -> void: _orbit_active = not _orbit_active)
-	act_row.add_child(orb_btn)
-
-	var sun_btn := Button.new()
-	sun_btn.text = "Sun Spin (T)"
-	sun_btn.focus_mode = Control.FOCUS_NONE
-	sun_btn.pressed.connect(func() -> void: _sun_orbit_active = not _sun_orbit_active)
-	act_row.add_child(sun_btn)
-
-	var atl_btn := Button.new()
-	atl_btn.text = "Atlas (P)"
-	atl_btn.focus_mode = Control.FOCUS_NONE
-	atl_btn.pressed.connect(toggle_atlas_preview)
-	act_row.add_child(atl_btn)
-
-	# Parallax strength slider
-	var p_row := HBoxContainer.new()
-	vbox.add_child(p_row)
-	var p_lbl := Label.new()
-	p_lbl.text = "Parallax"
-	p_lbl.custom_minimum_size = Vector2(64, 0)
-	p_row.add_child(p_lbl)
-	var p_sl := HSlider.new()
-	p_sl.min_value = 0.0
-	p_sl.max_value = 1.4
-	p_sl.step = 0.05
-	p_sl.value = 0.35
-	p_sl.custom_minimum_size = Vector2(130, 0)
-	p_sl.focus_mode = Control.FOCUS_NONE
-	var p_val := Label.new()
-	p_val.text = "0.35"
-	p_sl.value_changed.connect(func(v: float) -> void:
+	_panel = DemoPanel.new()
+	add_child(_panel)
+	_slab = _panel.add_slab("Forest")
+	_slab.stats(["Trees", "Chunks with meshes", "Tiles casting shadows"])
+	_show_choice = _slab.choice("F1 – F7", "Show", _debug_names, 0, set_debug_mode)
+	_slab.slider("Parallax", DemoSlider.new(0.0, 1.4, 0.05, 0.35), func(v: float) -> void:
 		if forest_field != null:
 			forest_field.parallax_strength = v
-		p_val.text = "%.2f" % v
 	)
-	p_row.add_child(p_sl)
-	p_row.add_child(p_val)
+	_slab.section("Scene")
+	_switches = _slab.buttons(2, [
+		["R", "Circle the trees", toggle_orbit], ["T", "Moving sun", toggle_sun], ["P", "Picture atlas", toggle_atlas_preview],
+		["X", "Shockwave", trigger_center_shockwave],
+	])
+	_slab.section("Views")
+	var names: PackedStringArray = PackedStringArray()
+	for view: Dictionary in _bookmarks:
+		names.append(view["name"])
+	_slab.numbered(2, names, jump_to_bookmark)
+	_slab.keys([["Right drag", "Look"], ["W A S D", "Fly"], ["Shift", "Faster"], ["G", "Next picture"]])
+	_build_atlas_slab()
+	_panel.refresh.connect(_update_hud)
 
-	# Bottom-right Live 12x12 Octahedral Atlas Preview Panel with live angle crosshair!
-	_atlas_panel = PanelContainer.new()
-	_atlas_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_atlas_panel.offset_left = -268
-	_atlas_panel.offset_top = -312
-	_atlas_panel.offset_right = -14
-	_atlas_panel.offset_bottom = -14
-	_atlas_panel.add_theme_stylebox_override("panel", style)
-	_hud_layer.add_child(_atlas_panel)
 
-	var a_box := VBoxContainer.new()
-	a_box.add_theme_constant_override("separation", 4)
-	_atlas_panel.add_child(a_box)
-
-	_atlas_title = Label.new()
-	_atlas_title.text = "12x12 Octahedral Atlas"
-	_atlas_title.add_theme_font_size_override("font_size", 11)
-	_atlas_title.add_theme_color_override("font_color", Color(0.84, 0.96, 0.88))
-	a_box.add_child(_atlas_title)
-
-	var tex_holder := Control.new()
-	tex_holder.custom_minimum_size = Vector2(228, 228)
-	a_box.add_child(tex_holder)
-
+## Every view that was baked of one tree, with a ring around the direction the camera sees it from now.
+func _build_atlas_slab() -> void:
+	_atlas_slab = _panel.add_slab("", Control.PRESET_BOTTOM_RIGHT, 180.0)
+	_atlas_slab.wanted = _atlas_preview_visible
 	_atlas_rect = TextureRect.new()
-	_atlas_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_atlas_rect.custom_minimum_size = Vector2(180.0, 180.0)
 	_atlas_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_atlas_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	tex_holder.add_child(_atlas_rect)
-
-	_atlas_crosshair = ColorRect.new()
-	_atlas_crosshair.size = Vector2(10, 10)
-	_atlas_crosshair.color = Color(1.0, 0.18, 0.18, 0.92)
-	tex_holder.add_child(_atlas_crosshair)
-
-	var a_btns := HBoxContainer.new()
-	a_btns.add_theme_constant_override("separation", 4)
-	a_box.add_child(a_btns)
-
-	var ch_btn := Button.new()
-	ch_btn.text = "Channel"
-	ch_btn.focus_mode = Control.FOCUS_NONE
-	ch_btn.pressed.connect(cycle_atlas_channel)
-	a_btns.add_child(ch_btn)
-
-	var sp_btn := Button.new()
-	sp_btn.text = "Species"
-	sp_btn.focus_mode = Control.FOCUS_NONE
-	sp_btn.pressed.connect(toggle_atlas_species)
-	a_btns.add_child(sp_btn)
-
-	# Center baking banner
-	_status_banner = Label.new()
-	_status_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_status_banner.offset_top = 24
-	_status_banner.add_theme_font_size_override("font_size", 18)
-	_status_banner.add_theme_color_override("font_color", Color(1.0, 0.95, 0.65))
-	_hud_layer.add_child(_status_banner)
+	_atlas_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_atlas_slab.column.add_child(_atlas_rect)
+	_atlas_crosshair = Control.new()
+	_atlas_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_atlas_crosshair.draw.connect(func() -> void:
+		_atlas_crosshair.draw_circle(Vector2.ZERO, 9.0, Color(0.0, 0.0, 0.0, 0.5), false, 4.0, true)
+		_atlas_crosshair.draw_circle(Vector2.ZERO, 9.0, MenuStyle.INK, false, 2.0, true))
+	_atlas_rect.add_child(_atlas_crosshair)
+	_atlas_slab.choice("", "Tree", ["Coastal pine", "Woodland oak"], _atlas_species_idx, show_atlas_species)
+	_atlas_slab.choice("", "Channels", ["Colour", "Normals", "Occlusion"], _atlas_channel_idx, show_atlas_channel)

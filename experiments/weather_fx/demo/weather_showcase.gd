@@ -15,6 +15,7 @@ const VIEWS: Array[Array] = [
 	[Vector3(-8.5, 9.5, 21.0), Vector3(1.0, 1.0, -9.0)],
 	[Vector3(-0.8, 1.7, -9.6), Vector3(1.2, 2.4, -16.5)],
 ]
+const VIEW_NAMES: PackedStringArray = ["Square", "Stall", "Gate", "Shed", "Above", "Arch"]
 const TIMES: PackedStringArray = ["Day", "Dusk", "Night"]
 const NIGHT: Array[float] = [0.0, 0.62, 1.0] # how far the night has come at each of them
 const SUNLIGHT: Color = Color(1.0, 0.93, 0.82)
@@ -42,8 +43,12 @@ var _since_step: float = 0.0
 var _left: bool = false
 var _night: float = 0.6
 var _preset: int = WeatherState.Preset.RAIN
-var _panel: PanelContainer
-var _readout: Label
+var _panel: DemoPanel
+var _slab: DemoSlab
+var _time_choice: DemoChoice
+var _quality_choice: DemoChoice
+var _weather_buttons: Array[DemoButton] = []
+var _switches: Array[DemoButton] = [] # fly, fast ground, sound
 
 
 func _ready() -> void:
@@ -152,6 +157,10 @@ func next_time() -> void:
 	set_time((time_of_day + 1) % NIGHT.size())
 
 
+func toggle_flying() -> void:
+	_flying = not _flying
+
+
 func toggle_fast_ground() -> void:
 	fx.time_scale = 1.0 if fx.time_scale > 1.0 else 8.0
 
@@ -206,12 +215,7 @@ func _process(delta: float) -> void:
 	clouds.haze_color = lighting.skyline
 	hamlet.set_lights(smoothstep(0.25, 0.6, maxf(_night, 0.9 * smoothstep(0.75, 1.0, fx.precipitation) * 0.5)))
 	sun.light_color = SUNLIGHT.lerp(MOONLIGHT, smoothstep(0.5, 0.9, _night))
-	if _panel.visible:
-		_readout.text = "%d fps, GPU %.1f ms\n%s, %d °C, wind %.0f m/s\nWet %d%%, puddles %d%%, snow %.0f cm\nQuality %s, %s%s" % [
-				Engine.get_frames_per_second(), RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()),
-				str(WeatherState.Preset.keys()[_preset]).capitalize(), roundi(fx.temperature), fx.local_wind.length(),
-				roundi(fx.wetness * 100.0), roundi(fx.water * 100.0), fx.snow_depth * 100.0,
-				str(WeatherQuality.Tier.keys()[tier]).capitalize(), TIMES[time_of_day], ", fast ground" if fx.time_scale > 1.0 else ""]
+
 
 
 func _move(delta: float) -> void:
@@ -267,53 +271,39 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_N: next_time()
 				KEY_L: storm.strike()
 				KEY_B: roll_ball()
-				KEY_F: _flying = not _flying
+				KEY_F: toggle_flying()
 				KEY_T: toggle_fast_ground()
 				KEY_G: next_quality()
 				KEY_M: toggle_sound()
-				KEY_H: _panel.visible = not _panel.visible
 
 
 func _build_panel() -> void:
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	_panel = PanelContainer.new()
-	_panel.position = Vector2(16.0, 16.0)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.04, 0.05, 0.07, 0.74)
-	back.set_corner_radius_all(8)
-	back.set_content_margin_all(12)
-	_panel.add_theme_stylebox_override("panel", back)
-	layer.add_child(_panel)
-	var column := VBoxContainer.new()
-	_panel.add_child(column)
-	_readout = Label.new()
-	column.add_child(_readout)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	column.add_child(grid)
-	for i: int in WeatherState.Preset.size():
-		_button(grid, "%d  %s" % [(i + 1) % 10, str(WeatherState.Preset.keys()[i]).capitalize()], set_weather.bind(i))
-	_button(grid, "N  Time of day", next_time)
-	_button(grid, "L  Lightning", storm.strike)
-	_button(grid, "B  Roll a ball", roll_ball)
-	_button(grid, "T  Fast ground", toggle_fast_ground)
-	_button(grid, "G  Quality", next_quality)
-	_button(grid, "M  Sound", toggle_sound)
-	var help := Label.new()
-	help.text = "Right mouse look, WASD walk, Shift faster,\nF fly, F1-F6 views, H hide"
-	help.add_theme_font_size_override("font_size", 13)
-	column.add_child(help)
+	_panel = DemoPanel.new()
+	add_child(_panel)
+	_slab = _panel.add_slab("Weather effects")
+	_slab.stats(["Air", "Ground", "Snow"])
+	_time_choice = _slab.choice("N", "Time of day", TIMES, time_of_day, set_time)
+	_quality_choice = _slab.choice("G", "Quality", MenuStyle.names_of(WeatherQuality.Tier), tier, set_quality)
+	_slab.section("Weather")
+	_weather_buttons = _slab.numbered(2, MenuStyle.names_of(WeatherState.Preset), set_weather)
+	_switches = _slab.buttons(3, [["F", "Fly", toggle_flying], ["T", "Hurry", toggle_fast_ground], ["M", "Sound", toggle_sound]])
+	_slab.buttons(2, [["L", "Lightning", storm.strike], ["B", "Roll a ball", roll_ball]])
+	_slab.section("Views")
+	_slab.numbered(3, VIEW_NAMES, set_view, "F")
+	_slab.keys([["Right drag", "Look"], ["W A S D", "Walk"], ["Shift", "Faster"]])
+	_panel.refresh.connect(_update_panel)
 
 
-func _button(parent: Control, text: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.pressed.connect(action)
-	parent.add_child(button)
+func _update_panel() -> void:
+	_slab.stat("Air", "%d °C, wind %.0f m/s" % [roundi(fx.temperature), fx.local_wind.length()])
+	_slab.stat("Ground", "%d%% wet, %d%% puddles" % [roundi(fx.wetness * 100.0), roundi(fx.water * 100.0)])
+	_slab.stat("Snow", "%.0f cm" % (fx.snow_depth * 100.0))
+	_time_choice.select(time_of_day)
+	_quality_choice.select(tier)
+	DemoButton.light(_weather_buttons, _preset)
+	_switches[0].active = _flying
+	_switches[1].active = fx.time_scale > 1.0
+	_switches[2].active = not AudioServer.is_bus_mute(0)
 
 
 func hide_panel() -> void:

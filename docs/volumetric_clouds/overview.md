@@ -1,8 +1,8 @@
 # Volumetric Clouds (`experiments/volumetric_clouds/`)
 
-![Cloud types: fair cumulus, altocumulus, thunderheads, overcast, backlit](cloud_types_sheet.png)
+![Cloud types: fair cumulus, partly cloudy, thunderheads and overcast, from the ground and from above](cloud_types.jpg)
 
-*Cloud types pass (current). The first-slice capture sheet is kept as `showcase_sheet.png`.*
+*The first version is kept as `showcase_sheet.png`.*
 
 Ray-marched, weather-driven volumetric clouds the player can fly up to and through, with a
 style layer that goes from physically based to cel-shaded. Driven by the shared wind and weather
@@ -191,7 +191,7 @@ F1–F7 weather (Clear, Fair Cumulus, Partly Cloudy, Overcast, Rain, Storm, Thun
 Y style, G quality, U debug view (step count, world-space weather map, depth/segment bands,
 direct light only, ambient only, cloud-surface altitude). Variable-rate tracing is switched off
 in debug views (step-count views would otherwise mix two rates);
-T / Shift+T time of day, P pause drift, H HUD.
+T / Shift+T time of day, P pause drift, H panel.
 
 ## Bugs found during verification (kept here because they are easy to reintroduce)
 

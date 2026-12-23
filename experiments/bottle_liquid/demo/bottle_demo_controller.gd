@@ -9,19 +9,19 @@ extends Node3D
 ##     rising bubbles, foam head & exact volume conservation are immediately verifiable.
 
 const PRESET_NAMES: Array[String] = [
-	"Craft Beer",
-	"Red Wine",
-	"Aged Whiskey",
-	"Sparkling Lime Soda",
-	"Luminous Elixir",
-	"Thick Golden Honey",
+	"Craft beer",
+	"Red wine",
+	"Aged whiskey",
+	"Lime soda",
+	"Glowing elixir",
+	"Thick honey",
 ]
 
 const SHAPE_NAMES: Array[String] = [
-	"Wine Bottle",
-	"Beer Bottle",
-	"Potion Flask",
-	"Whiskey Decanter",
+	"Wine bottle",
+	"Beer bottle",
+	"Potion flask",
+	"Whiskey decanter",
 ]
 
 var camera: Camera3D = null
@@ -49,25 +49,18 @@ var _lineup_view: bool = false
 
 var _active_preset_idx: int = int(BottleLiquidProfile.FluidPreset.CRAFT_BEER)
 var _active_shape_idx: int = int(BottleMeshGenerator.BottleShape.BEER_BOTTLE)
-var _fps_ema: float = 60.0
 
 # HUD references
-var _hud_root: Control = null
-var _status_label: Label = null
-var _telemetry_label: Label = null
-var _preset_btn: OptionButton = null
-var _shape_btn: OptionButton = null
-var _fill_slider: HSlider = null
-var _fill_val: Label = null
-var _tilt_slider: HSlider = null
-var _tilt_val: Label = null
-var _foam_slider: HSlider = null
-var _foam_val: Label = null
-var _bubble_slider: HSlider = null
-var _bubble_val: Label = null
-var _visc_slider: HSlider = null
-var _visc_val: Label = null
-var _rock_check: CheckButton = null
+var _slab: DemoSlab = null
+var _preset_btn: DemoChoice = null
+var _shape_btn: DemoChoice = null
+var _fill_slider: DemoSlider = null
+var _tilt_slider: DemoSlider = null
+var _foam_slider: DemoSlider = null
+var _bubble_slider: DemoSlider = null
+var _visc_slider: DemoSlider = null
+var _rock_check: DemoSwitch = null
+var _lineup_button: DemoButton = null
 
 
 func _ready() -> void:
@@ -335,17 +328,11 @@ func _sync_sliders_from_profile(prof: BottleLiquidProfile) -> void:
 	if prof == null:
 		return
 	if _foam_slider != null:
-		_foam_slider.set_value_no_signal(prof.base_foam_thickness * 1000.0)
-	if _foam_val != null:
-		_foam_val.text = "%.0f mm" % (prof.base_foam_thickness * 1000.0)
+		_foam_slider.show_value(prof.base_foam_thickness * 1000.0)
 	if _bubble_slider != null:
-		_bubble_slider.set_value_no_signal(prof.bubble_density)
-	if _bubble_val != null:
-		_bubble_val.text = "%.0f%%" % (prof.bubble_density * 100.0)
+		_bubble_slider.show_value(prof.bubble_density)
 	if _visc_slider != null:
-		_visc_slider.set_value_no_signal(prof.viscosity)
-	if _visc_val != null:
-		_visc_val.text = "%.2f" % prof.viscosity
+		_visc_slider.show_value(prof.viscosity)
 
 
 func _spawn_physics_drop_bottle() -> void:
@@ -390,9 +377,7 @@ func _reset_hero_and_clear() -> void:
 	_hero_spin_deg = 0.0
 	_hero_target_pos = _hero_rest_pos
 	if _tilt_slider != null:
-		_tilt_slider.set_value_no_signal(0.0)
-	if _tilt_val != null:
-		_tilt_val.text = "0°"
+		_tilt_slider.show_value(0.0)
 	for rb in _physics_bottles:
 		if is_instance_valid(rb):
 			rb.queue_free()
@@ -454,11 +439,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_5: _apply_hero_preset(BottleLiquidProfile.FluidPreset.MANA_POTION)
 			KEY_6: _apply_hero_preset(BottleLiquidProfile.FluidPreset.GOLDEN_HONEY)
 			KEY_SPACE:
-				if hero_bottle != null:
-					hero_bottle.trigger_shake_impulse(1.15)
-				for b in _companion_bottles:
-					if is_instance_valid(b):
-						b.trigger_shake_impulse(0.85)
+				_shake()
 			KEY_F:
 				_spawn_physics_drop_bottle()
 			KEY_R:
@@ -469,9 +450,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_auto_rock = not _auto_rock
 				if _rock_check != null:
 					_rock_check.set_pressed_no_signal(_auto_rock)
-			KEY_H:
-				if _hud_root != null:
-					_hud_root.visible = not _hud_root.visible
 
 
 func _update_grab_target(screen_pos: Vector2) -> void:
@@ -494,9 +472,6 @@ func _update_grab_target(screen_pos: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
-	if delta > 0.0001:
-		_fps_ema = lerpf(_fps_ema, 1.0 / delta, clampf(delta * 6.0, 0.0, 1.0))
-
 	# Smooth keyboard tilting (Q / E) & spinning (A / D)
 	var tilt_input := 0.0
 	if Input.is_key_pressed(KEY_Q):
@@ -509,9 +484,7 @@ func _process(delta: float) -> void:
 			_rock_check.set_pressed_no_signal(false)
 		_hero_tilt_deg = clampf(_hero_tilt_deg + tilt_input * 95.0 * delta, -180.0, 180.0)
 		if _tilt_slider != null:
-			_tilt_slider.set_value_no_signal(_hero_tilt_deg)
-		if _tilt_val != null:
-			_tilt_val.text = "%.0f°" % _hero_tilt_deg
+			_tilt_slider.show_value(_hero_tilt_deg)
 
 	if Input.is_key_pressed(KEY_A):
 		_hero_spin_deg += 180.0 * delta
@@ -523,9 +496,7 @@ func _process(delta: float) -> void:
 		_hero_tilt_deg = sin(_auto_rock_time * 1.9) * 78.0
 		_hero_target_pos = _hero_rest_pos + Vector3(sin(_auto_rock_time * 1.9) * 0.11, 0.08 + absf(sin(_auto_rock_time * 1.9)) * 0.05, 0.0)
 		if _tilt_slider != null:
-			_tilt_slider.set_value_no_signal(_hero_tilt_deg)
-		if _tilt_val != null:
-			_tilt_val.text = "%.0f°" % _hero_tilt_deg
+			_tilt_slider.show_value(_hero_tilt_deg)
 
 	# Elevate bottle slightly when tilted past 20 deg so it never clips through the oak tabletop!
 	var eff_target := _hero_target_pos
@@ -540,26 +511,14 @@ func _process(delta: float) -> void:
 		var target_basis := Basis(Vector3.FORWARD, tilt_rad) * Basis(Vector3.UP, deg_to_rad(_hero_spin_deg))
 		hero_holder.transform.basis = hero_holder.transform.basis.slerp(target_basis, clampf(delta * 14.0, 0.0, 1.0))
 
-	_update_hud_telemetry()
 
-
-func _update_hud_telemetry() -> void:
+func _update_hud() -> void:
 	if hero_bottle == null:
 		return
-	var slosh_deg := rad_to_deg(atan(hero_bottle.slosh_tilt.length()))
-	if _status_label != null:
-		_status_label.text = "%.0f FPS · %s · %s" % [
-			_fps_ema,
-			PRESET_NAMES[_active_preset_idx],
-			SHAPE_NAMES[_active_shape_idx],
-		]
-	if _telemetry_label != null:
-		_telemetry_label.text = "Slosh: %.1f° | Agitation: %.0f%% | Head: %.0f mm | Fill: %.0f%%" % [
-			slosh_deg,
-			hero_bottle.agitation * 100.0,
-			hero_bottle.get_foam_thickness() * 1000.0,
-			hero_bottle.fill_ratio * 100.0,
-		]
+	_slab.stat("Surface tilt", "%.1f°" % rad_to_deg(atan(hero_bottle.slosh_tilt.length())))
+	_slab.stat("Shaken up", "%.0f%%" % (hero_bottle.agitation * 100.0))
+	_slab.stat("Foam", "%.0f mm" % (hero_bottle.get_foam_thickness() * 1000.0))
+	_lineup_button.active = _lineup_view
 
 
 # ==============================================================================
@@ -611,200 +570,49 @@ func _make_refraction_tile_texture() -> ImageTexture:
 # SLEEK NON-BLOCKING HUD (ALL CONTROLS FOCUS_NONE!)
 # ==============================================================================
 func _setup_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "BottleHUDLayer"
-	add_child(layer)
-
-	_hud_root = Control.new()
-	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_hud_root)
-
-	var panel := PanelContainer.new()
-	panel.position = Vector2(14, 14)
-	panel.custom_minimum_size = Vector2(335, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.08, 0.11, 0.84)
-	style.border_color = Color(0.32, 0.42, 0.54, 0.65)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
-	_hud_root.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "VOLUMETRIC BOTTLE LIQUID LAB"
-	title.add_theme_font_size_override("font_size", 14)
-	title.add_theme_color_override("font_color", Color(0.98, 0.78, 0.36))
-	vbox.add_child(title)
-
-	_status_label = Label.new()
-	_status_label.text = "144 FPS · Craft Beer · Beer Bottle"
-	_status_label.add_theme_font_size_override("font_size", 12)
-	_status_label.add_theme_color_override("font_color", Color(0.84, 0.90, 0.96))
-	vbox.add_child(_status_label)
-
-	_telemetry_label = Label.new()
-	_telemetry_label.text = "Slosh: 0.0° | Agitation: 0%"
-	_telemetry_label.add_theme_font_size_override("font_size", 11)
-	_telemetry_label.add_theme_color_override("font_color", Color(0.68, 0.78, 0.88))
-	vbox.add_child(_telemetry_label)
-
-	# Fluid Preset & Shape selectors
-	var row_sel := HBoxContainer.new()
-	row_sel.add_theme_constant_override("separation", 6)
-	vbox.add_child(row_sel)
-
-	_preset_btn = OptionButton.new()
-	_preset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for n in PRESET_NAMES:
-		_preset_btn.add_item(n)
-	_preset_btn.selected = _active_preset_idx
-	_preset_btn.item_selected.connect(func(idx: int) -> void: _apply_hero_preset(idx as BottleLiquidProfile.FluidPreset))
-	row_sel.add_child(_preset_btn)
-
-	_shape_btn = OptionButton.new()
-	_shape_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for s in SHAPE_NAMES:
-		_shape_btn.add_item(s)
-	_shape_btn.selected = _active_shape_idx
-	_shape_btn.item_selected.connect(func(idx: int) -> void: _apply_hero_shape(idx as BottleMeshGenerator.BottleShape))
-	row_sel.add_child(_shape_btn)
-
-	# Sliders
-	var fill_pair := _add_slider_row(vbox, "Fill", 0.0, 1.0, 0.01, 0.65, "65%")
-	_fill_slider = fill_pair[0] as HSlider
-	_fill_val = fill_pair[1] as Label
-	_fill_slider.value_changed.connect(func(v: float) -> void:
+	var panel := DemoPanel.new()
+	add_child(panel)
+	_slab = panel.add_slab("Bottle liquid")
+	_slab.stats(["Surface tilt", "Shaken up", "Foam"])
+	_preset_btn = _slab.choice("1 – 6", "Drink", PRESET_NAMES, _active_preset_idx,
+		func(idx: int) -> void: _apply_hero_preset(idx as BottleLiquidProfile.FluidPreset))
+	_shape_btn = _slab.choice("", "Bottle", SHAPE_NAMES, _active_shape_idx,
+		func(idx: int) -> void: _apply_hero_shape(idx as BottleMeshGenerator.BottleShape))
+	_fill_slider = _slab.slider("Fill", DemoSlider.new(0.0, 1.0, 0.01, 0.65, "%.0f%%", 100.0), func(v: float) -> void:
 		if hero_bottle != null:
 			hero_bottle.set_fill_ratio(v)
-		_fill_val.text = "%.0f%%" % (v * 100.0)
 	)
-
-	var tilt_pair := _add_slider_row(vbox, "Tilt", -180.0, 180.0, 1.0, 0.0, "0°")
-	_tilt_slider = tilt_pair[0] as HSlider
-	_tilt_val = tilt_pair[1] as Label
-	_tilt_slider.value_changed.connect(func(v: float) -> void:
+	_tilt_slider = _slab.slider("Tilt", DemoSlider.new(-180.0, 180.0, 1.0, 0.0, "%.0f°"), func(v: float) -> void:
 		_auto_rock = false
-		if _rock_check != null:
-			_rock_check.set_pressed_no_signal(false)
+		_rock_check.set_pressed_no_signal(false)
 		_hero_tilt_deg = v
-		_tilt_val.text = "%.0f°" % v
 	)
-
-	var foam_pair := _add_slider_row(vbox, "Foam", 0.0, 80.0, 1.0, 24.0, "24 mm")
-	_foam_slider = foam_pair[0] as HSlider
-	_foam_val = foam_pair[1] as Label
-	_foam_slider.value_changed.connect(func(v: float) -> void:
+	_foam_slider = _slab.slider("Foam", DemoSlider.new(0.0, 80.0, 1.0, 24.0, "%.0f mm"), func(v: float) -> void:
 		if hero_bottle != null and hero_bottle.profile != null:
 			hero_bottle.profile.base_foam_thickness = v * 0.001
 			hero_bottle.apply_profile(hero_bottle.profile)
-		_foam_val.text = "%.0f mm" % v
 	)
-
-	var bub_pair := _add_slider_row(vbox, "Bubbles", 0.0, 1.2, 0.02, 0.88, "88%")
-	_bubble_slider = bub_pair[0] as HSlider
-	_bubble_val = bub_pair[1] as Label
-	_bubble_slider.value_changed.connect(func(v: float) -> void:
+	_bubble_slider = _slab.slider("Bubbles", DemoSlider.new(0.0, 1.2, 0.02, 0.88, "%.0f%%", 100.0), func(v: float) -> void:
 		if hero_bottle != null and hero_bottle.profile != null:
 			hero_bottle.profile.bubble_density = v
 			hero_bottle.apply_profile(hero_bottle.profile)
-		_bubble_val.text = "%.0f%%" % (v * 100.0)
 	)
-
-	var visc_pair := _add_slider_row(vbox, "Viscosity", 0.05, 0.95, 0.01, 0.22, "0.22")
-	_visc_slider = visc_pair[0] as HSlider
-	_visc_val = visc_pair[1] as Label
-	_visc_slider.value_changed.connect(func(v: float) -> void:
+	_visc_slider = _slab.slider("Thickness", DemoSlider.new(0.05, 0.95, 0.01, 0.22), func(v: float) -> void:
 		if hero_bottle != null and hero_bottle.profile != null:
 			hero_bottle.profile.viscosity = v
-		_visc_val.text = "%.2f" % v
 	)
-
-	# Action buttons
-	var row_act := HBoxContainer.new()
-	row_act.add_theme_constant_override("separation", 6)
-	vbox.add_child(row_act)
-
-	var shake_btn := Button.new()
-	shake_btn.text = "Shake (Space)"
-	shake_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shake_btn.pressed.connect(func() -> void:
-		if hero_bottle != null:
-			hero_bottle.trigger_shake_impulse(1.25)
-	)
-	row_act.add_child(shake_btn)
-
-	var drop_btn := Button.new()
-	drop_btn.text = "Drop Bottle (F)"
-	drop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	drop_btn.pressed.connect(_spawn_physics_drop_bottle)
-	row_act.add_child(drop_btn)
-
-	var row_act2 := HBoxContainer.new()
-	row_act2.add_theme_constant_override("separation", 6)
-	vbox.add_child(row_act2)
-
-	_rock_check = CheckButton.new()
-	_rock_check.text = "Auto-Rock"
-	_rock_check.toggled.connect(func(en: bool) -> void: _auto_rock = en)
-	row_act2.add_child(_rock_check)
-
-	var view_btn := Button.new()
-	view_btn.text = "Lineup (V)"
-	view_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	view_btn.pressed.connect(func() -> void: _set_lineup_camera(not _lineup_view))
-	row_act2.add_child(view_btn)
-
-	var reset_btn := Button.new()
-	reset_btn.text = "Reset (R)"
-	reset_btn.pressed.connect(_reset_hero_and_clear)
-	row_act2.add_child(reset_btn)
-
-	var hint := Label.new()
-	hint.text = "LMB Drag: Grab & Shake | RMB: Orbit | Scroll: Zoom\nQ/E: Tilt | A/D: Spin | 1-6: Fluids | H: Hide HUD"
-	hint.add_theme_font_size_override("font_size", 10)
-	hint.add_theme_color_override("font_color", Color(0.62, 0.70, 0.80))
-	vbox.add_child(hint)
-
-	_disable_focus_recursive(_hud_root)
+	_rock_check = _slab.switches(1, [["B", "Rock by itself", false, func(on: bool) -> void: _auto_rock = on]])[0]
+	_lineup_button = _slab.buttons(2, [
+		["V", "All bottles", func() -> void: _set_lineup_camera(not _lineup_view)], ["Space", "Shake", _shake],
+		["F", "Drop a bottle", _spawn_physics_drop_bottle], ["R", "Reset", _reset_hero_and_clear],
+	])[0]
+	_slab.keys([["Left drag", "Hold and shake"], ["Right drag", "Orbit"], ["Q  E", "Tilt"], ["A  D", "Spin"], ["Wheel", "Zoom"]])
+	panel.refresh.connect(_update_hud)
 
 
-func _add_slider_row(parent: VBoxContainer, lbl_txt: String, min_v: float, max_v: float, step_v: float, init_v: float, init_str: String) -> Array:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	parent.add_child(row)
-
-	var lbl := Label.new()
-	lbl.text = lbl_txt
-	lbl.custom_minimum_size = Vector2(58, 0)
-	lbl.add_theme_font_size_override("font_size", 11)
-	row.add_child(lbl)
-
-	var sld := HSlider.new()
-	sld.min_value = min_v
-	sld.max_value = max_v
-	sld.step = step_v
-	sld.value = init_v
-	sld.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(sld)
-
-	var val := Label.new()
-	val.text = init_str
-	val.custom_minimum_size = Vector2(46, 0)
-	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	val.add_theme_font_size_override("font_size", 11)
-	row.add_child(val)
-
-	return [sld, val]
-
-
-func _disable_focus_recursive(node: Node) -> void:
-	if node is Control:
-		(node as Control).focus_mode = Control.FOCUS_NONE
-	for child in node.get_children():
-		_disable_focus_recursive(child)
+func _shake() -> void:
+	if hero_bottle != null:
+		hero_bottle.trigger_shake_impulse(1.15)
+	for bottle: BottleLiquidController in _companion_bottles:
+		if is_instance_valid(bottle):
+			bottle.trigger_shake_impulse(0.85)

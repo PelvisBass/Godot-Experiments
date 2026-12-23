@@ -37,23 +37,21 @@ var _mouse_captured: bool = false
 var _move_speed: float = 12.0
 
 # HUD references
-var _hud_layer: CanvasLayer = null
-var _stats_label: Label = null
-var _wind_slider: HSlider = null
-var _wind_val_label: Label = null
-var _style_slider: HSlider = null
-var _style_val_label: Label = null
-var _vortex_btn: Button = null
-var _contact_btn: Button = null
-var _shadow_dbg_btn: Button = null
+const STYLE_NAMES: Array[String] = ["Meadow", "Reeds", "Painted", "Autumn"]
+var _slab: DemoSlab = null
+var _style_choice: DemoChoice = null
+var _quality_choice: DemoChoice = null
+var _wind_slider: DemoSlider = null
+var _style_slider: DemoSlider = null
+var _switches: Array[DemoButton] = [] # whirlwind, contact shadows, shadow view
 
 var _bookmarks: Array[Dictionary] = [
-	{"name": "1: Meadow Overview", "pos": Vector3(-3.0, 4.2, 24.0), "target": Vector3(1.5, 4.6, -18.0)},
-	{"name": "2: Close-Up Blades", "pos": Vector3(-5.8, 1.35, 8.2), "target": Vector3(-3.2, 0.85, 3.6)},
-	{"name": "3: Backlit Sun", "pos": Vector3(12.0, 3.8, -22.0), "target": Vector3(-8.0, 2.2, 12.0)},
-	{"name": "4: LOD & Horizon", "pos": Vector3(-28.0, 18.0, 34.0), "target": Vector3(6.0, 4.0, -24.0)},
-	{"name": "5: Path & Boulders", "pos": Vector3(-1.5, 3.2, 12.5), "target": Vector3(-7.5, 2.2, -5.5)},
-	{"name": "6: Trample & Blast", "pos": Vector3(8.5, 7.2, 20.5), "target": Vector3(3.5, 1.2, 6.5)},
+	{"name": "Overview", "pos": Vector3(-3.0, 4.2, 24.0), "target": Vector3(1.5, 4.6, -18.0)},
+	{"name": "Blades", "pos": Vector3(-5.8, 1.35, 8.2), "target": Vector3(-3.2, 0.85, 3.6)},
+	{"name": "Against the sun", "pos": Vector3(12.0, 3.8, -22.0), "target": Vector3(-8.0, 2.2, 12.0)},
+	{"name": "Far away", "pos": Vector3(-28.0, 18.0, 34.0), "target": Vector3(6.0, 4.0, -24.0)},
+	{"name": "Path", "pos": Vector3(-1.5, 3.2, 12.5), "target": Vector3(-7.5, 2.2, -5.5)},
+	{"name": "Trampled grass", "pos": Vector3(8.5, 7.2, 20.5), "target": Vector3(3.5, 1.2, 6.5)},
 ]
 
 
@@ -319,9 +317,7 @@ func select_profile(idx: int) -> void:
 		grass_field.apply_style_profile(p)
 	_sync_terrain_colors_to_profile(p)
 	if _style_slider != null:
-		_style_slider.set_value_no_signal(p.stylized_blend)
-	if _style_val_label != null:
-		_style_val_label.text = "%.2f" % p.stylized_blend
+		_style_slider.show_value(p.stylized_blend)
 
 
 func set_quality_tier(idx: int) -> void:
@@ -335,8 +331,6 @@ func toggle_vortex() -> void:
 	_vortex_zone.enabled = not _vortex_zone.enabled
 	if _vortex_ring_mesh != null:
 		_vortex_ring_mesh.visible = _vortex_zone.enabled
-	if _vortex_btn != null:
-		_vortex_btn.text = "Vortex: ON" if _vortex_zone.enabled else "Vortex: OFF"
 
 
 func _set_wind_value(v: float) -> void:
@@ -346,23 +340,17 @@ func _set_wind_value(v: float) -> void:
 		wind_field.base_speed = val * 0.52
 		wind_field.turbulence = clampf(val / 3.0, 0.0, 1.05)
 	if _wind_slider != null:
-		_wind_slider.set_value_no_signal(val)
-	if _wind_val_label != null:
-		_wind_val_label.text = "%.1f" % val
+		_wind_slider.show_value(val)
 
 
 func _toggle_shadow_debug() -> void:
 	if grass_field != null:
 		grass_field.debug_shadow_view = not grass_field.debug_shadow_view
-		if _shadow_dbg_btn != null:
-			_shadow_dbg_btn.text = "Shadow View: ON" if grass_field.debug_shadow_view else "Shadow View"
 
 
 func _toggle_contact_shadows() -> void:
 	if sun_light != null:
 		sun_light.shadow_contact_shadows_allow = not sun_light.shadow_contact_shadows_allow
-		if _contact_btn != null:
-			_contact_btn.text = "Contact Shd: ON" if sun_light.shadow_contact_shadows_allow else "Contact Shd: OFF"
 
 
 func trigger_explosion_at(world_pos: Vector3) -> void:
@@ -496,7 +484,6 @@ func _process(delta: float) -> void:
 	_update_camera_movement(delta)
 	_update_demo_actors(delta)
 	_update_shockwave_visuals(delta)
-	_update_hud_stats()
 
 
 func _update_demo_actors(delta: float) -> void:
@@ -589,182 +576,45 @@ func _update_camera_movement(delta: float) -> void:
 				camera.global_position.y = min_y
 
 
-func _update_hud_stats() -> void:
-	if _stats_label == null or grass_field == null:
+func _update_hud() -> void:
+	if grass_field == null:
 		return
 	var st: Dictionary = grass_field.get_stats()
-	var fps: int = int(Engine.get_frames_per_second())
-	var w_spd: float = (wind_field.base_speed + wind_field.gust_strength * 0.5) if wind_field != null else 0.0
-	var pool_k: float = float(int(st["total_blades_pool"])) / 1000.0
-	var vis_k: float = float(int(st["approx_in_frustum_blades"])) / 1000.0
-	_stats_label.text = (
-		"FPS: %d  |  Tier: %s  |  Tiles: %d\n"
-		+ "Active Pool: %.0fk blades  (~%.0fk in cone)\n"
-		+ "Wind: %.1f m/s  |  Profile: %s\n"
-		+ "RMB+WASD: Fly | 1-6: Views | LMB/X: Blast | V: Vortex"
-	) % [
-		fps,
-		str(st["quality_tier"]),
-		int(st["active_tiles"]),
-		pool_k,
-		vis_k,
-		w_spd,
-		_profiles[_active_profile_idx].profile_name,
-	]
+	_slab.stat("Blades", "%.0f thousand" % (float(st["total_blades_pool"]) / 1000.0))
+	_slab.stat("Blades in view", "about %.0f thousand" % (float(st["approx_in_frustum_blades"]) / 1000.0))
+	_slab.stat("Patches", str(st["active_tiles"]))
+	_style_choice.select(_active_profile_idx)
+	_quality_choice.select(grass_field.quality_tier)
+	_switches[0].active = _vortex_zone != null and _vortex_zone.enabled
+	_switches[1].active = sun_light != null and sun_light.shadow_contact_shadows_allow
+	_switches[2].active = grass_field.debug_shadow_view
 
 
 func _build_hud() -> void:
-	_hud_layer = CanvasLayer.new()
-	add_child(_hud_layer)
-
-	var panel := PanelContainer.new()
-	panel.position = Vector2(14, 14)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.08, 0.07, 0.78)
-	style.corner_radius_top_left = 8
-	style.corner_radius_top_right = 8
-	style.corner_radius_bottom_left = 8
-	style.corner_radius_bottom_right = 8
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
-	panel.add_theme_stylebox_override("panel", style)
-	_hud_layer.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Grass"
-	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color(0.84, 0.96, 0.72))
-	vbox.add_child(title)
-
-	_stats_label = Label.new()
-	_stats_label.add_theme_font_size_override("font_size", 12)
-	_stats_label.add_theme_color_override("font_color", Color(0.88, 0.92, 0.88))
-	vbox.add_child(_stats_label)
-
-	# Camera bookmarks row
-	var cam_row := HBoxContainer.new()
-	cam_row.add_theme_constant_override("separation", 4)
-	vbox.add_child(cam_row)
-	for i: int in range(_bookmarks.size()):
-		var btn := Button.new()
-		btn.text = str(i + 1)
-		btn.tooltip_text = str(_bookmarks[i]["name"])
-		btn.focus_mode = Control.FOCUS_NONE
-		var idx_copy: int = i
-		btn.pressed.connect(func() -> void: jump_to_bookmark(idx_copy))
-		cam_row.add_child(btn)
-
-	# Style presets row
-	var prof_row := HBoxContainer.new()
-	prof_row.add_theme_constant_override("separation", 4)
-	vbox.add_child(prof_row)
-	var prof_labels: Array[String] = ["Meadow", "Reed", "Cel", "Autumn"]
-	for i: int in range(prof_labels.size()):
-		var btn := Button.new()
-		btn.text = prof_labels[i]
-		btn.focus_mode = Control.FOCUS_NONE
-		var idx_copy: int = i
-		btn.pressed.connect(func() -> void: select_profile(idx_copy))
-		prof_row.add_child(btn)
-
-	# Quality tiers row
-	var tier_row := HBoxContainer.new()
-	tier_row.add_theme_constant_override("separation", 4)
-	vbox.add_child(tier_row)
-	var tier_labels: Array[String] = ["Low", "Med", "High", "Ultra"]
-	for i: int in range(tier_labels.size()):
-		var btn := Button.new()
-		btn.text = tier_labels[i]
-		btn.focus_mode = Control.FOCUS_NONE
-		var idx_copy: int = i
-		btn.pressed.connect(func() -> void: set_quality_tier(idx_copy))
-		tier_row.add_child(btn)
-
-	# Interactive forces row
-	var fx_row := HBoxContainer.new()
-	fx_row.add_theme_constant_override("separation", 4)
-	vbox.add_child(fx_row)
-
-	var blast_btn := Button.new()
-	blast_btn.text = "Blast (X)"
-	blast_btn.focus_mode = Control.FOCUS_NONE
-	blast_btn.pressed.connect(trigger_center_shockwave)
-	fx_row.add_child(blast_btn)
-
-	_vortex_btn = Button.new()
-	_vortex_btn.text = "Vortex: OFF"
-	_vortex_btn.focus_mode = Control.FOCUS_NONE
-	_vortex_btn.pressed.connect(toggle_vortex)
-	fx_row.add_child(_vortex_btn)
-
-	# Shadow & Contact Shadow A/B row
-	var shd_row := HBoxContainer.new()
-	shd_row.add_theme_constant_override("separation", 4)
-	vbox.add_child(shd_row)
-
-	_contact_btn = Button.new()
-	_contact_btn.text = "Contact Shd: ON"
-	_contact_btn.focus_mode = Control.FOCUS_NONE
-	_contact_btn.pressed.connect(_toggle_contact_shadows)
-	shd_row.add_child(_contact_btn)
-
-	_shadow_dbg_btn = Button.new()
-	_shadow_dbg_btn.text = "Shadow View"
-	_shadow_dbg_btn.focus_mode = Control.FOCUS_NONE
-	_shadow_dbg_btn.pressed.connect(_toggle_shadow_debug)
-	shd_row.add_child(_shadow_dbg_btn)
-
-	# Wind strength slider
-	var w_row := HBoxContainer.new()
-	vbox.add_child(w_row)
-	var w_lbl := Label.new()
-	w_lbl.text = "Wind"
-	w_lbl.custom_minimum_size = Vector2(56, 0)
-	w_row.add_child(w_lbl)
-	_wind_slider = HSlider.new()
-	_wind_slider.min_value = 0.0
-	_wind_slider.max_value = 18.0
-	_wind_slider.step = 0.2
-	_wind_slider.value = 6.2
-	_wind_slider.custom_minimum_size = Vector2(130, 0)
-	_wind_slider.focus_mode = Control.FOCUS_NONE
-	_wind_slider.value_changed.connect(func(v: float) -> void:
-		_set_wind_value(v)
-	)
-	w_row.add_child(_wind_slider)
-	_wind_val_label = Label.new()
-	_wind_val_label.text = "6.2"
-	w_row.add_child(_wind_val_label)
-
-	# Stylize blend slider
-	var s_row := HBoxContainer.new()
-	vbox.add_child(s_row)
-	var s_lbl := Label.new()
-	s_lbl.text = "Stylize"
-	s_lbl.custom_minimum_size = Vector2(56, 0)
-	s_row.add_child(s_lbl)
-	_style_slider = HSlider.new()
-	_style_slider.min_value = 0.0
-	_style_slider.max_value = 1.0
-	_style_slider.step = 0.02
-	_style_slider.value = 0.0
-	_style_slider.custom_minimum_size = Vector2(130, 0)
-	_style_slider.focus_mode = Control.FOCUS_NONE
-	_style_slider.value_changed.connect(func(v: float) -> void:
+	var panel := DemoPanel.new()
+	add_child(panel)
+	_slab = panel.add_slab("Grass")
+	_slab.stats(["Blades", "Blades in view", "Patches"])
+	_style_choice = _slab.choice("F1 – F4", "Style", STYLE_NAMES, _active_profile_idx, select_profile)
+	_quality_choice = _slab.choice("G", "Quality", MenuStyle.names_of(GrassField.QualityTier), GrassField.QualityTier.HIGH, set_quality_tier)
+	_wind_slider = _slab.slider("Wind", DemoSlider.new(0.0, 18.0, 0.2, 6.2, "%.1f m/s"), _set_wind_value)
+	_style_slider = _slab.slider("Painted look", DemoSlider.new(0.0, 1.0, 0.02, 0.0, "%.0f%%", 100.0), func(v: float) -> void:
 		if grass_field != null:
 			grass_field.set_stylized_blend(v)
 		if terrain_mat != null:
 			terrain_mat.set_shader_parameter("stylized_blend", v)
-		if _style_val_label != null:
-			_style_val_label.text = "%.2f" % v
 	)
-	s_row.add_child(_style_slider)
-	_style_val_label = Label.new()
-	_style_val_label.text = "0.00"
-	s_row.add_child(_style_val_label)
+	_slab.section("Wind and shadows")
+	_switches = _slab.buttons(2, [
+		["V", "Whirlwind", toggle_vortex], ["C", "Contact shadows", _toggle_contact_shadows], ["B", "Show shadows", _toggle_shadow_debug],
+		["X", "Shockwave", trigger_center_shockwave],
+	])
+	_slab.section("Views")
+	var names: PackedStringArray = PackedStringArray()
+	for view: Dictionary in _bookmarks:
+		names.append(view["name"])
+	_slab.numbered(2, names, jump_to_bookmark)
+	_slab.keys([
+		["Right drag", "Look"], ["W A S D", "Fly"], ["Shift", "Faster"], ["Left click", "Shockwave there"], ["0", "No wind"],
+	])
+	panel.refresh.connect(_update_hud)

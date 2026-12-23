@@ -11,8 +11,9 @@ var focus: RagdollPerson
 var driven: RagdollPerson
 var camera: Camera3D
 var overlay: RagdollOverlay
-var info: Label
-var help: Label
+var _panel: DemoPanel
+var _slab: DemoSlab
+var _switches: Array[DemoButton] = [] # slow motion, overlay, help while getting up, muscles, driving
 var profile: ActiveRagdollProfile
 var actors: Dictionary = {}
 var _yaw: float = 0.0
@@ -210,16 +211,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		match key.physical_keycode:
 			KEY_F: _throw_crate()
 			KEY_TAB: _toggle_body()
-			KEY_T: Engine.time_scale = 0.2 if Engine.time_scale > 0.5 else 1.0
-			KEY_G: overlay.visible = not overlay.visible
-			KEY_H: help.visible = not help.visible
-			KEY_R: _leave_body(); _cast()
-			KEY_J: profile.rise_assist = 0.0 if profile.rise_assist > 0.0 else 0.9
-			KEY_K:
-				if focus != null: focus.ragdoll.set_limp(focus.ragdoll.state != ActiveRagdoll.State.LIMP)
+			KEY_T: _toggle_slow_motion()
+			KEY_G: _toggle_overlay()
+			KEY_R: _reset()
+			KEY_J: _toggle_help()
+			KEY_K: _toggle_muscles()
 			KEY_SPACE:
 				if driven != null: _dive()
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _toggle_slow_motion() -> void: Engine.time_scale = 0.2 if Engine.time_scale > 0.5 else 1.0
+
+func _toggle_overlay() -> void: overlay.visible = not overlay.visible
+
+func _toggle_help() -> void: profile.rise_assist = 0.0 if profile.rise_assist > 0.0 else 0.9
+
+func _toggle_muscles() -> void:
+	if focus != null: focus.ragdoll.set_limp(focus.ragdoll.state != ActiveRagdoll.State.LIMP)
+
+func _reset() -> void:
+	_leave_body(); _cast()
 
 func _look() -> Vector3: return -camera.global_basis.z
 
@@ -288,7 +299,6 @@ func _process(delta: float) -> void:
 		camera.global_position = camera.global_position.lerp(at + camera.global_basis.z * 3.6 + camera.global_basis.x * 0.45, 1.0 - exp(-real * 14.0))
 	else: camera.global_position += camera.global_basis * move.limit_length(1.0) * real * (12.0 if fast else 5.0)
 	overlay.target = focus.ragdoll if focus != null else null
-	_report()
 
 func _physics_process(_delta: float) -> void:
 	if not is_instance_valid(_held): return
@@ -299,21 +309,41 @@ func _physics_process(_delta: float) -> void:
 # --- text ------------------------------------------------------------------------------------------------------
 
 func _hud() -> void:
-	var layer := CanvasLayer.new(); add_child(layer)
-	info = Label.new(); info.position = Vector2(20, 16); layer.add_child(info)
-	help = Label.new(); help.position = Vector2(20, 150); layer.add_child(help)
-	for label: Label in [info, help]:
-		label.add_theme_font_size_override(&"font_size", 15); label.add_theme_color_override(&"font_shadow_color", Color(0, 0, 0, 0.8)); label.add_theme_constant_override(&"shadow_offset_x", 1); label.add_theme_constant_override(&"shadow_offset_y", 1); label.focus_mode = Control.FOCUS_NONE
-	var lines: PackedStringArray = []
-	for i: int in STATIONS.size(): lines.append("%d  %s" % [i + 1, STATIONS[i]])
-	help.text = "\n".join(lines) + "\n\nLeft click  shoot\nRight click  shove\nE  hold and drag\nF  throw a crate\nTab  take over the last one touched\n     WASD run, Shift sprint, Space dive\n\nWASD + mouse  fly\nT  slow motion\nG  balance overlay\nJ  help while getting up on/off\nK  switch muscles off/on\nR  reset     H  hide keys"
-	var dot := Label.new(); dot.text = "+"; dot.set_anchors_preset(Control.PRESET_CENTER); dot.focus_mode = Control.FOCUS_NONE; dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(dot)
+	_panel = DemoPanel.new(); add_child(_panel)
+	_slab = _panel.add_slab("Active ragdoll")
+	_slab.stats(["Doing", "Outside help", "Balance point", "Steps taken"])
+	_slab.section("Scenes")
+	_slab.numbered(2, STATIONS, play_station)
+	_slab.section("Settings")
+	_switches = _slab.buttons(2, [
+		["T", "Slow motion", _toggle_slow_motion], ["G", "Show balance", _toggle_overlay],
+		["J", "Help to get up", _toggle_help], ["K", "Muscles", _toggle_muscles],
+		["Tab", "Take over", _toggle_body], ["R", "Reset", _reset],
+	])
+	_slab.keys([
+		["Left click", "Shoot"], ["Right click", "Shove"], ["E", "Hold and drag"], ["F", "Throw a crate"],
+		["W A S D", "Move"], ["Shift", "Faster"], ["Space", "Dive"],
+	])
+	_panel.refresh.connect(_report)
+	var dot := Control.new()
+	dot.set_anchors_preset(Control.PRESET_CENTER); dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.draw.connect(func() -> void:
+		dot.draw_circle(Vector2.ZERO, 3.4, Color(0.0, 0.0, 0.0, 0.35), true, -1.0, true)
+		dot.draw_circle(Vector2.ZERO, 2.2, MenuStyle.INK, true, -1.0, true))
+	_panel.add_child(dot)
 
 func _report() -> void:
+	_panel.note("Click to look around" if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED else "")
+	_switches[0].active = Engine.time_scale < 0.5
+	_switches[1].active = overlay.visible
+	_switches[2].active = profile.rise_assist > 0.0
+	_switches[4].active = driven != null
 	if focus == null or not is_instance_valid(focus) or not focus.ragdoll.built: return
 	var d: ActiveRagdoll = focus.ragdoll
 	var names: PackedStringArray = ["balancing", "guided run", "falling", "on the ground", "getting up", "muscles off"]
-	info.text = "%d fps\n%s\noutside help: %s" % [Engine.get_frames_per_second(), names[d.state], "none" if d.helper_force < 1.0 else "%d N" % int(d.helper_force)]
-	if d.state == ActiveRagdoll.State.STANDING: info.text += "\ncapture point %.2f m %s the feet\nsteps %d" % [absf(d.balance.capture_out), "outside" if d.balance.capture_out > 0.0 else "inside", d.balance.steps]
-	if Engine.time_scale < 0.5: info.text += "\nslow motion"
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: info.text += "\nclick to look around"
+	var standing: bool = d.state == ActiveRagdoll.State.STANDING
+	_switches[3].active = d.state != ActiveRagdoll.State.LIMP
+	_slab.stat("Doing", names[d.state])
+	_slab.stat("Outside help", "none" if d.helper_force < 1.0 else "%d N" % int(d.helper_force))
+	_slab.stat("Balance point", "%.2f m %s the feet" % [absf(d.balance.capture_out), "outside" if d.balance.capture_out > 0.0 else "inside"] if standing else "–")
+	_slab.stat("Steps taken", str(d.balance.steps) if standing else "–")

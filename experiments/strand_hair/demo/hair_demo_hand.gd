@@ -15,10 +15,10 @@ enum InteractionMode {
 
 const MODE_LABELS: Array[String] = [
 	"Off",
-	"Tuck Behind Ear (Auto)",
-	"Rake & Hair Toss (Auto)",
-	"Curly Curtain Sweep (Auto)",
-	"Manual Hand Brush (Left-Drag)",
+	"Tuck behind the ear",
+	"Rake and toss",
+	"Sweep the curls",
+	"Follow the mouse",
 ]
 
 var mode: InteractionMode = InteractionMode.OFF:

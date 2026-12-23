@@ -11,9 +11,11 @@ extends Node3D
 var _domain: FluidWaterDomain
 var _camera: Camera3D
 var _flume_root: Node3D
-var _hud_layer: CanvasLayer
-var _hud_panel: PanelContainer
-var _stats_label: Label
+const VIEW_NAMES: Array[String] = ["Overview", "Waterfall", "Plunge pool", "Breaking wave", "Beach"]
+
+var _slab: DemoSlab
+var _show_choice: DemoChoice
+var _switches: Array[DemoButton] = [] # waterfall, waves
 
 var _cam_target: Vector3 = Vector3(-0.35, 1.05, 0.0)
 var _cam_yaw: float = 0.62
@@ -27,15 +29,9 @@ var _has_last_brush: bool = false
 var _waterfall_on: bool = true
 var _spawned_bodies: Array[RigidBody3D] = []
 var _spawn_toggle: int = 0
-var _hud_accum: float = 0.0
 
 var _debug_names: PackedStringArray = PackedStringArray([
-	"Shaded + 3D SSFR",
-	"Depth (h)",
-	"Velocity (u,v)",
-	"Surface Normals",
-	"Opaque Depth (POST_OPAQUE)",
-	"Rasterized Bed (B)",
+	"Finished picture", "Depth", "Velocity", "Normals", "Depth behind", "Ground height",
 ])
 
 
@@ -79,66 +75,28 @@ func _build_flume_colliders() -> void:
 
 
 func _build_hud() -> void:
-	_hud_layer = CanvasLayer.new()
-	_hud_layer.name = "FlumeHUD"
-	add_child(_hud_layer)
-
-	_hud_panel = PanelContainer.new()
-	_hud_panel.position = Vector2(14, 14)
-	_hud_panel.custom_minimum_size = Vector2(330, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.08, 0.11, 0.80)
-	style.border_color = Color(0.28, 0.48, 0.64, 0.55)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	_hud_panel.add_theme_stylebox_override("panel", style)
-	_hud_layer.add_child(_hud_panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	_hud_panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Waterfall Flume"
-	title.add_theme_font_size_override("font_size", 14)
-	vbox.add_child(title)
-
-	_stats_label = Label.new()
-	_stats_label.text = "Initializing..."
-	_stats_label.add_theme_font_size_override("font_size", 12)
-	vbox.add_child(_stats_label)
-
-	var r1 := HBoxContainer.new()
-	r1.add_theme_constant_override("separation", 6)
-	vbox.add_child(r1)
-	r1.add_child(_make_btn("Waterfall [V]", _toggle_waterfall))
-	r1.add_child(_make_btn("Breaker Waves [P]", _toggle_paddle))
-
-	var r2 := HBoxContainer.new()
-	r2.add_theme_constant_override("separation", 6)
-	vbox.add_child(r2)
-	r2.add_child(_make_btn("Wave Surge [Space]", func() -> void:
-		if _domain != null:
-			_domain.trigger_solitary_wave(1.95)
-	))
-	r2.add_child(_make_btn("Drop Buoy [B]", _spawn_buoy))
-	r2.add_child(_make_btn("Reset [R]", _reset_flume))
-
-	var hint := Label.new()
-	hint.text = "1: Overview | 2: Waterfall Side | 3: Plunge Rock\n4: Breaking Wave Curl | 5: Beach Swash | F1-F6: Debug"
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.modulate = Color(0.76, 0.85, 0.94)
-	vbox.add_child(hint)
+	var panel := DemoPanel.new()
+	add_child(panel)
+	_slab = panel.add_slab("Waterfall")
+	_slab.stats(["Fastest water", "Surface height", "Floating bodies"])
+	_show_choice = _slab.choice("F1 – F6", "Show", _debug_names, 0, _set_debug_mode)
+	_slab.section("Water")
+	_switches = _slab.buttons(2, [["V", "Waterfall", _toggle_waterfall], ["P", "Waves", _toggle_paddle]])
+	_slab.buttons(3, [["Space", "Surge", _surge], ["B", "Buoy", _spawn_buoy], ["R", "Reset", _reset_flume]])
+	_slab.section("Views")
+	_slab.numbered(2, VIEW_NAMES, set_camera_bookmark, "", 1)
+	_slab.keys([["Left drag", "Splash"], ["Right drag", "Orbit"], ["Wheel", "Zoom"]])
+	panel.refresh.connect(_update_hud)
 
 
-func _make_btn(txt: String, cb: Callable) -> Button:
-	var b := Button.new()
-	b.text = txt
-	b.focus_mode = Control.FOCUS_NONE
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.pressed.connect(cb)
-	return b
+func _set_debug_mode(mode: int) -> void:
+	if _domain != null:
+		_domain.debug_mode = mode
+
+
+func _surge() -> void:
+	if _domain != null:
+		_domain.trigger_solitary_wave(1.95)
 
 
 func _toggle_waterfall() -> void:
@@ -182,8 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ke := event as InputEventKey
 		match ke.keycode:
 			KEY_SPACE:
-				if _domain != null:
-					_domain.trigger_solitary_wave(1.95)
+				_surge()
 			KEY_V:
 				_toggle_waterfall()
 			KEY_P:
@@ -192,9 +149,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_spawn_buoy()
 			KEY_R:
 				_reset_flume()
-			KEY_H:
-				if _hud_panel != null:
-					_hud_panel.visible = not _hud_panel.visible
 			KEY_1:
 				set_camera_bookmark(1)
 			KEY_2:
@@ -205,18 +159,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_camera_bookmark(4)
 			KEY_5:
 				set_camera_bookmark(5)
-			KEY_F1:
-				if _domain != null: _domain.debug_mode = 0
-			KEY_F2:
-				if _domain != null: _domain.debug_mode = 1
-			KEY_F3:
-				if _domain != null: _domain.debug_mode = 2
-			KEY_F4:
-				if _domain != null: _domain.debug_mode = 3
-			KEY_F5:
-				if _domain != null: _domain.debug_mode = 4
-			KEY_F6:
-				if _domain != null: _domain.debug_mode = 5
+			KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6:
+				_set_debug_mode(ke.keycode - KEY_F1)
 
 
 func set_camera_bookmark(idx: int) -> void:
@@ -343,22 +287,13 @@ func _reset_flume() -> void:
 		_configure_sources()
 
 
-func _process(delta: float) -> void:
-	_hud_accum += delta
-	if _hud_accum >= 0.15 and _domain != null and _stats_label != null:
-		_hud_accum = 0.0
-		var diag: Dictionary = _domain.get_diagnostics()
-		_stats_label.text = (
-			"FPS: %d | Waterfall: %s | Breakers: %s\n"
-			+ "Mode: %s | Bodies: %d\n"
-			+ "MaxSpd: %.2f m/s | Eta: [%.2f .. %.2f] m"
-		) % [
-			Engine.get_frames_per_second(),
-			"ON" if _waterfall_on else "OFF",
-			"ON" if _domain.paddle_enabled else "OFF",
-			_debug_names[_domain.debug_mode],
-			_spawned_bodies.size(),
-			diag["max_speed_mps"] as float,
-			diag["min_wet_eta_m"] as float,
-			diag["max_eta_m"] as float,
-		]
+func _update_hud() -> void:
+	if _domain == null:
+		return
+	var diag: Dictionary = _domain.get_diagnostics()
+	_slab.stat("Fastest water", "%.1f m/s" % float(diag["max_speed_mps"]))
+	_slab.stat("Surface height", "%.2f to %.2f m" % [float(diag["min_wet_eta_m"]), float(diag["max_eta_m"])])
+	_slab.stat("Floating bodies", str(_spawned_bodies.size()))
+	_show_choice.select(_domain.debug_mode)
+	_switches[0].active = _waterfall_on
+	_switches[1].active = _domain.paddle_enabled

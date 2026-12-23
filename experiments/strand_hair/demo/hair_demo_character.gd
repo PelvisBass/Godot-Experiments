@@ -28,11 +28,11 @@ const HEAD_IDS: Array[String] = [
 ]
 
 const HEAD_LABELS: Array[String] = [
-	"Young Woman (25)",
-	"Young Man (26)",
-	"Mature Man Scan (40s)",
-	"Senior Woman (65+)",
-	"Youth / Teen (15)",
+	"Young woman",
+	"Young man",
+	"Mature man",
+	"Senior woman",
+	"Teenager",
 ]
 
 static var _heads_meta: Dictionary = {}

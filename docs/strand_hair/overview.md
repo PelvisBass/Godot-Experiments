@@ -103,11 +103,11 @@ See `experiments/strand_hair/demo/assets/heads/CREDITS.md` for full attribution.
 | `Y` / `T` | Cycle the 5 Stylized Anime presets / Toggle Cel Shading + Angel Ring on any style |
 | `J` | Toggle Godot's TAA Motion-Vector debug overlay |
 | `B` | Cycle all 5 realistic base heads (auto-refits hair & colliders) |
-| `G` | Cycle Hand-Through-Hair modes (*Off*, *Tuck Behind Ear*, *Rake & Toss*, *Curtain Sweep*, *Manual Brush*) |
-| `C` | Cycle Crowd Stress Tiers (*1 Hero*, *15 NPCs*, *32 NPCs*, *50 NPCs*) |
+| `G` | Cycle Hand-Through-Hair modes (*Off*, *Tuck behind the ear*, *Rake and toss*, *Sweep the curls*, *Follow the mouse*) |
+| `C` | Crowd size: 1, 15, 32 or 50 people |
 | `O` | Cycle all 7 Shader Debug Views |
 | `K` / `U` / `I` | Toggle 3D Colliders / Live GPU Guides / Eulerian Grid Volume |
-| `M` / `F` / `V` / `P` / `H` | Cycle head motion / Fan blower / Camera presets / Pause sim / Toggle HUD |
+| `M` / `F` / `V` / `P` / `H` | Cycle head motion / Fan blower / Camera presets / Pause sim / Hide the panels |
 
 The demo opens in neutral studio light with a 0.8 m/s breeze. Sunset and midday are in the Lighting list.
 The head models lost their eye positions on export; they were recovered by fitting a sphere to each socket and
@@ -120,4 +120,4 @@ are now stored in the `.glb` files. `bust_skin.gdshader` and `eye.gdshader` belo
 present, each groom adds `sample_wind(groom root) × shared_wind_scale` to its actor wind and the
 manager's own gust model is switched off, so hair moves with the same gusts as grass and trees.
 Without a provider the manager's own `wind_velocity` / gust settings apply as before. The demo's
-"Wind Speed" slider controls only that local model, so it does not reflect shared wind.
+"Wind" slider controls only that local model, so it does not reflect shared wind.

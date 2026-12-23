@@ -5,7 +5,7 @@ extends StrandHairHeadwear
 enum Kind { NONE, BEANIE, BASEBALL_CAP, WIDE_BRIM_HAT, STEEL_HELMET, NASAL_HELM, FULL_FACE_HELMET, HEADBAND, CROWN }
 
 const NAMES: Array[String] = [
-	"None", "Beanie", "Baseball Cap", "Wide-Brim Hat", "Steel Helmet", "Nasal Helm", "Full-Face Helmet", "Headband", "Crown",
+	"None", "Beanie", "Baseball cap", "Wide-brim hat", "Steel helmet", "Nasal helm", "Full-face helmet", "Headband", "Crown",
 ]
 const COLUMNS: int = 120
 const CLOTH: Shader = preload("hair_demo_cloth.gdshader")

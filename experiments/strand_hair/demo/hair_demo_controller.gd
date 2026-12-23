@@ -22,89 +22,89 @@ enum LightingPreset {
 }
 
 const COLOR_PRESETS := [
-	{"name": "Honey Blonde", "melanin": 0.24, "redness": 0.34, "dye": Color(1, 1, 1), "dye_blend": 0.0},
-	{"name": "Chestnut Brown", "melanin": 0.50, "redness": 0.28, "dye": Color(1, 1, 1), "dye_blend": 0.0},
-	{"name": "Copper Auburn", "melanin": 0.38, "redness": 0.88, "dye": Color(1, 1, 1), "dye_blend": 0.0},
-	{"name": "Espresso Dark", "melanin": 0.78, "redness": 0.14, "dye": Color(1, 1, 1), "dye_blend": 0.0},
-	{"name": "Jet Black", "melanin": 0.96, "redness": 0.06, "dye": Color(1, 1, 1), "dye_blend": 0.0},
-	{"name": "Platinum Silver", "melanin": 0.06, "redness": 0.08, "dye": Color(1, 1, 1), "dye_blend": 0.0},
-	{"name": "Neon Pink", "melanin": 0.18, "redness": 0.20, "dye": Color(0.95, 0.22, 0.58), "dye_blend": 0.85},
-	{"name": "Anime Gold", "melanin": 0.10, "redness": 0.30, "dye": Color(1.0, 0.84, 0.16), "dye_blend": 1.0, "shadow": Color(0.72, 0.44, 0.22), "deep": Color(0.42, 0.20, 0.14), "tip": Color(1.0, 0.98, 0.72), "ink": Color(0.16, 0.08, 0.05)},
-	{"name": "Anime Cyan", "melanin": 0.10, "redness": 0.10, "dye": Color(0.16, 0.86, 0.84), "dye_blend": 1.0, "shadow": Color(0.28, 0.56, 0.78), "deep": Color(0.14, 0.28, 0.52), "tip": Color(0.45, 0.98, 1.0), "ink": Color(0.06, 0.14, 0.22)},
-	{"name": "Anime Pink", "melanin": 0.10, "redness": 0.20, "dye": Color(0.98, 0.56, 0.74), "dye_blend": 1.0, "shadow": Color(0.68, 0.42, 0.66), "deep": Color(0.38, 0.20, 0.44), "tip": Color(0.86, 0.68, 1.0), "ink": Color(0.22, 0.09, 0.18)},
-	{"name": "Anime Shonen Crimson", "melanin": 0.20, "redness": 0.80, "dye": Color(0.88, 0.16, 0.28), "dye_blend": 1.0, "shadow": Color(0.44, 0.18, 0.34), "deep": Color(0.20, 0.08, 0.18), "tip": Color(0.14, 0.10, 0.18), "ink": Color(0.10, 0.04, 0.08)},
-	{"name": "Anime Royal Violet", "melanin": 0.15, "redness": 0.20, "dye": Color(0.76, 0.34, 0.96), "dye_blend": 1.0, "shadow": Color(0.56, 0.34, 0.76), "deep": Color(0.28, 0.14, 0.46), "tip": Color(1.0, 0.86, 0.96), "ink": Color(0.14, 0.06, 0.22)},
-	{"name": "Anime Silver Hero", "melanin": 0.05, "redness": 0.05, "dye": Color(0.88, 0.92, 0.98), "dye_blend": 1.0, "shadow": Color(0.48, 0.58, 0.78), "deep": Color(0.24, 0.30, 0.50), "tip": Color(0.72, 0.86, 1.0), "ink": Color(0.10, 0.13, 0.22)},
+	{"name": "Honey blonde", "melanin": 0.24, "redness": 0.34, "dye": Color(1, 1, 1), "dye_blend": 0.0},
+	{"name": "Chestnut brown", "melanin": 0.50, "redness": 0.28, "dye": Color(1, 1, 1), "dye_blend": 0.0},
+	{"name": "Copper auburn", "melanin": 0.38, "redness": 0.88, "dye": Color(1, 1, 1), "dye_blend": 0.0},
+	{"name": "Espresso", "melanin": 0.78, "redness": 0.14, "dye": Color(1, 1, 1), "dye_blend": 0.0},
+	{"name": "Jet black", "melanin": 0.96, "redness": 0.06, "dye": Color(1, 1, 1), "dye_blend": 0.0},
+	{"name": "Platinum silver", "melanin": 0.06, "redness": 0.08, "dye": Color(1, 1, 1), "dye_blend": 0.0},
+	{"name": "Neon pink", "melanin": 0.18, "redness": 0.20, "dye": Color(0.95, 0.22, 0.58), "dye_blend": 0.85},
+	{"name": "Anime gold", "melanin": 0.10, "redness": 0.30, "dye": Color(1.0, 0.84, 0.16), "dye_blend": 1.0, "shadow": Color(0.72, 0.44, 0.22), "deep": Color(0.42, 0.20, 0.14), "tip": Color(1.0, 0.98, 0.72), "ink": Color(0.16, 0.08, 0.05)},
+	{"name": "Anime cyan", "melanin": 0.10, "redness": 0.10, "dye": Color(0.16, 0.86, 0.84), "dye_blend": 1.0, "shadow": Color(0.28, 0.56, 0.78), "deep": Color(0.14, 0.28, 0.52), "tip": Color(0.45, 0.98, 1.0), "ink": Color(0.06, 0.14, 0.22)},
+	{"name": "Anime pink", "melanin": 0.10, "redness": 0.20, "dye": Color(0.98, 0.56, 0.74), "dye_blend": 1.0, "shadow": Color(0.68, 0.42, 0.66), "deep": Color(0.38, 0.20, 0.44), "tip": Color(0.86, 0.68, 1.0), "ink": Color(0.22, 0.09, 0.18)},
+	{"name": "Anime crimson", "melanin": 0.20, "redness": 0.80, "dye": Color(0.88, 0.16, 0.28), "dye_blend": 1.0, "shadow": Color(0.44, 0.18, 0.34), "deep": Color(0.20, 0.08, 0.18), "tip": Color(0.14, 0.10, 0.18), "ink": Color(0.10, 0.04, 0.08)},
+	{"name": "Anime violet", "melanin": 0.15, "redness": 0.20, "dye": Color(0.76, 0.34, 0.96), "dye_blend": 1.0, "shadow": Color(0.56, 0.34, 0.76), "deep": Color(0.28, 0.14, 0.46), "tip": Color(1.0, 0.86, 0.96), "ink": Color(0.14, 0.06, 0.22)},
+	{"name": "Anime silver", "melanin": 0.05, "redness": 0.05, "dye": Color(0.88, 0.92, 0.98), "dye_blend": 1.0, "shadow": Color(0.48, 0.58, 0.78), "deep": Color(0.24, 0.30, 0.50), "tip": Color(0.72, 0.86, 1.0), "ink": Color(0.10, 0.13, 0.22)},
 ]
 
 const STYLE_NAMES := [
-	"Long Wavy Layered",
-	"Long Silky Straight",
-	"High Ponytail",
-	"Half-Up Half-Down",
-	"Curly Volume",
-	"Natural Afro",
-	"Dreadlocks / Locs",
-	"Twin Pigtails",
-	"Chin-Length Bob",
-	"Layered Pixie Cut",
-	"Swept Pompadour Fade",
-	"Classic Crew Cut",
-	"High & Tight Skin Fade",
-	"Buzz Cut (#2 Guard)",
-	"Anime Shonen Spikes",
-	"Anime Mega Twin-Tails",
-	"Anime Heroine Hime + Ahoge",
-	"Anime Rival Wolf-Cut",
-	"Anime Twin Drill Curls",
+	"Long wavy layers",
+	"Long and straight",
+	"High ponytail",
+	"Half up, half down",
+	"Curly volume",
+	"Natural afro",
+	"Dreadlocks",
+	"Pigtails",
+	"Chin-length bob",
+	"Layered pixie cut",
+	"Swept pompadour",
+	"Crew cut",
+	"High and tight",
+	"Buzz cut",
+	"Anime spikes",
+	"Anime twin tails",
+	"Anime hime cut",
+	"Anime wolf cut",
+	"Anime drill curls",
 ]
 
 const FACIAL_STYLE_NAMES := [
 	"None",
-	"5 O'Clock Stubble",
-	"Chevron Mustache",
-	"Handlebar Mustache",
-	"Goatee / Van Dyke",
-	"Short Boxed Beard",
-	"Mutton Chops",
-	"Full Lumberjack Beard",
-	"Long Viking Beard",
+	"Stubble",
+	"Chevron mustache",
+	"Handlebar mustache",
+	"Goatee",
+	"Boxed beard",
+	"Mutton chops",
+	"Full beard",
+	"Viking beard",
 ]
 
 const ANIME_STYLE_DEFAULT_COLOR := {
-	14: 7,  # Shonen Spikes -> Anime Gold
-	15: 8,  # Mega Twin-Tails -> Anime Cyan
-	16: 9,  # Heroine Hime -> Anime Pink
-	17: 10, # Rival Wolf-Cut -> Shonen Crimson
-	18: 11, # Twin Drill Curls -> Royal Violet
+	14: 7, # spikes: gold
+	15: 8, # twin tails: cyan
+	16: 9, # hime cut: pink
+	17: 10, # wolf cut: crimson
+	18: 11, # drill curls: violet
 }
 
 const MOTION_NAMES := [
-	"Idle Breathe",
-	"Look Around",
-	"Head Whip (VSP Test)",
-	"Jog Bounce",
-	"Spin 360",
-	"Still Pose",
+	"Breathing",
+	"Looking around",
+	"Head whip",
+	"Jogging",
+	"Turning around",
+	"Still",
 ]
 
 const CROWD_TIER_LABELS := [
-	"Hero Only (1 Actor)",
-	"Small Crowd (15 NPCs)",
-	"Busy Street (32 NPCs)",
-	"Extreme Stress (50 NPCs)",
+	"One person",
+	"Crowd of 15",
+	"Crowd of 32",
+	"Crowd of 50",
 ]
 
 const CROWD_TIER_COUNTS := [1, 15, 32, 50]
 
 const DEBUG_VIEW_NAMES := [
-	"Physically Based Hair",
-	"LOD Tier Colors",
-	"Strand Tangents",
-	"Eulerian Density AO",
-	"Macro-Clump Locks",
-	"Velocity Heatmap",
-	"Sub-Pixel Coverage AA",
+	"Finished picture",
+	"Level of detail",
+	"Strand direction",
+	"Density",
+	"Locks",
+	"Speed",
+	"Coverage",
 ]
 
 const SKIN_TONES := [
@@ -170,35 +170,28 @@ var _lod_enabled: bool = true
 var _cam_preset_idx: int = 0
 
 # UI references
-var _hud_layer: CanvasLayer
-var _stats_label: Label
-var _panel: PanelContainer
-var _head_btn: OptionButton
-var _style_btn: OptionButton
-var _facial_btn: OptionButton
-var _headwear_btn: OptionButton
-var _color_btn: OptionButton
-var _motion_btn: OptionButton
-var _hand_btn: OptionButton
-var _crowd_btn: OptionButton
-var _light_btn: OptionButton
-var _debug_btn: OptionButton
-var _fan_check: CheckButton
-var _stylized_check: CheckButton
-var _lod_check: CheckButton
-var _col_check: CheckButton
-var _guides_check: CheckButton
-var _grid_check: CheckButton
-var _wind_slider: HSlider
-var _wind_val_label: Label
-var _stiff_slider: HSlider
-var _stiff_val_label: Label
-var _vol_slider: HSlider
-var _vol_val_label: Label
-var _melanin_slider: HSlider
-var _melanin_val_label: Label
-var _rough_slider: HSlider
-var _rough_val_label: Label
+var _stats_slab: DemoSlab
+var _head_btn: DemoChoice
+var _style_btn: DemoChoice
+var _facial_btn: DemoChoice
+var _headwear_btn: DemoChoice
+var _color_btn: DemoChoice
+var _motion_btn: DemoChoice
+var _hand_btn: DemoChoice
+var _crowd_btn: DemoChoice
+var _light_btn: DemoChoice
+var _debug_btn: DemoChoice
+var _fan_check: DemoSwitch
+var _stylized_check: DemoSwitch
+var _lod_check: DemoSwitch
+var _col_check: DemoSwitch
+var _guides_check: DemoSwitch
+var _grid_check: DemoSwitch
+var _wind_slider: DemoSlider
+var _stiff_slider: DemoSlider
+var _vol_slider: DemoSlider
+var _melanin_slider: DemoSlider
+var _rough_slider: DemoSlider
 
 
 func _ready() -> void:
@@ -222,7 +215,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _wind_zone and _wind_zone.enabled and _wind_fan_visual:
 		_wind_fan_visual.rotate_z(delta * 9.0)
-	_update_stats_hud()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -305,9 +297,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _fan_check:
 					_fan_check.button_pressed = not _fan_check.button_pressed
 			KEY_C: _set_crowd_tier((_crowd_tier_idx + 1) % CROWD_TIER_COUNTS.size())
-			KEY_H:
-				if _panel:
-					_panel.visible = not _panel.visible
 			KEY_J:
 				# Godot's motion-vector debug view: hair should show its own motion (not just the head's)
 				var vp := get_viewport()
@@ -792,180 +781,92 @@ func _update_camera_transform() -> void:
 # INTERACTIVE HUD & DIAGNOSTIC CONTROLS
 # ==============================================================================
 func _build_hud() -> void:
-	_hud_layer = CanvasLayer.new()
-	_hud_layer.name = "DemoHUD"
-	add_child(_hud_layer)
+	var panel := DemoPanel.new()
+	add_child(panel)
+	var slab: DemoSlab = panel.add_slab("Strand hair")
+	_head_btn = slab.choice("B", "Head", HairDemoCharacter.HEAD_LABELS, _current_head_idx, _select_head)
+	_style_btn = slab.choice("← →", "Hairstyle", STYLE_NAMES, _current_style_idx, _select_style)
+	_facial_btn = slab.choice("N", "Facial hair", FACIAL_STYLE_NAMES, _current_facial_idx, _select_facial_style)
+	_headwear_btn = slab.choice("E", "Headwear", HairDemoHeadwear.NAMES, _current_headwear_idx, _select_headwear)
+	_color_btn = slab.choice("", "Colour", _get_color_names(), _current_color_idx, _select_color)
+	_motion_btn = slab.choice("M", "Motion", MOTION_NAMES, _current_motion_idx, _select_motion)
+	_hand_btn = slab.choice("G", "Hand", HairDemoHand.MODE_LABELS, _hand_mode_idx, _select_hand_mode)
+	_light_btn = slab.choice("", "Lighting", ["Sunset, from behind", "Midday", "Studio"], _current_light_preset, _apply_lighting_preset)
 
-	# Top-right compact telemetry card
-	var stats_panel := PanelContainer.new()
-	stats_panel.anchor_left = 1.0
-	stats_panel.anchor_right = 1.0
-	stats_panel.offset_left = -330
-	stats_panel.offset_right = -14
-	stats_panel.offset_top = 14
-	stats_panel.offset_bottom = 175
-	_style_panel(stats_panel)
-	_hud_layer.add_child(stats_panel)
-
-	var stats_margin := MarginContainer.new()
-	stats_margin.add_theme_constant_override("margin_left", 12)
-	stats_margin.add_theme_constant_override("margin_right", 12)
-	stats_margin.add_theme_constant_override("margin_top", 10)
-	stats_margin.add_theme_constant_override("margin_bottom", 10)
-	stats_panel.add_child(stats_margin)
-
-	_stats_label = Label.new()
-	_stats_label.add_theme_font_size_override("font_size", 13)
-	_stats_label.text = "Initializing GPU Hair..."
-	stats_margin.add_child(_stats_label)
-
-	# Left control drawer (compact & scrollable if window is short)
-	_panel = PanelContainer.new()
-	_panel.offset_left = 14
-	_panel.offset_top = 14
-	_panel.offset_right = 338
-	_panel.anchor_bottom = 1.0
-	_panel.offset_bottom = -14
-	_style_panel(_panel)
-	_hud_layer.add_child(_panel)
-
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_panel.add_child(scroll)
-
-	var margin := MarginContainer.new()
-	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_left", 10)
-	margin.add_theme_constant_override("margin_right", 10)
-	margin.add_theme_constant_override("margin_top", 8)
-	margin.add_theme_constant_override("margin_bottom", 8)
-	scroll.add_child(margin)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
-	margin.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Strand Hair"
-	title.add_theme_font_size_override("font_size", 12)
-	title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.52))
-	vbox.add_child(title)
-
-	# Base Head, Hairstyle, Facial Hair, Hand Interactor & Crowd selectors
-	_head_btn = _add_option_row(vbox, "Base Head [B]", HairDemoCharacter.HEAD_LABELS, _current_head_idx, _select_head)
-	_style_btn = _add_option_row(vbox, "Hairstyle (←/→)", STYLE_NAMES, _current_style_idx, _select_style)
-	_facial_btn = _add_option_row(vbox, "Facial Hair [N]", FACIAL_STYLE_NAMES, _current_facial_idx, _select_facial_style)
-	_headwear_btn = _add_option_row(vbox, "Headwear [E]", HairDemoHeadwear.NAMES, _current_headwear_idx, _select_headwear)
-	_color_btn = _add_option_row(vbox, "Hair Pigment", _get_color_names(), _current_color_idx, _select_color)
-	_motion_btn = _add_option_row(vbox, "Motion [M]", MOTION_NAMES, _current_motion_idx, _select_motion)
-	_hand_btn = _add_option_row(vbox, "Hand Brush [G]", HairDemoHand.MODE_LABELS, _hand_mode_idx, _select_hand_mode)
-	_crowd_btn = _add_option_row(vbox, "Stress Tier [C]", CROWD_TIER_LABELS, _crowd_tier_idx, _set_crowd_tier)
-	_light_btn = _add_option_row(vbox, "Lighting", ["Sunset, backlit", "Midday", "Studio"], _current_light_preset, _apply_lighting_preset)
-	_debug_btn = _add_option_row(vbox, "Shader View [O]", DEBUG_VIEW_NAMES, 0, _select_debug_mode)
-
-	# Wind slider
-	var wind_res := _add_slider_row(vbox, "Wind Speed", 0.0, 14.0, 0.2, _hair_manager.wind_speed, func(v: float):
+	var profile: StrandHairProfile = _hero.hair_groom.profile
+	_wind_slider = slab.slider("Wind", DemoSlider.new(0.0, 14.0, 0.2, _hair_manager.wind_speed, "%.1f m/s"), func(v: float) -> void:
 		_hair_manager.wind_speed = v
-		_wind_val_label.text = "%.1f m/s" % v
 	)
-	_wind_slider = wind_res[0]
-	_wind_val_label = wind_res[1]
-	_wind_val_label.text = "%.1f m/s" % _hair_manager.wind_speed
-
-	# Physics sliders
-	var stiff_res := _add_slider_row(vbox, "Local Curl Stiff", 0.0, 0.95, 0.02, _hero.hair_groom.profile.local_shape_stiffness, func(v: float):
+	_stiff_slider = slab.slider("Curl stiffness", DemoSlider.new(0.0, 0.95, 0.02, profile.local_shape_stiffness), func(v: float) -> void:
 		if _hero and _hero.hair_groom and _hero.hair_groom.profile:
 			_hero.hair_groom.profile.local_shape_stiffness = v
 	)
-	_stiff_slider = stiff_res[0]
-	_stiff_val_label = stiff_res[1]
-
-	var vol_res := _add_slider_row(vbox, "Volume Preserve", 0.0, 1.5, 0.05, _hero.hair_groom.profile.volume_preservation, func(v: float):
+	_vol_slider = slab.slider("Volume", DemoSlider.new(0.0, 1.5, 0.05, profile.volume_preservation), func(v: float) -> void:
 		if _hero and _hero.hair_groom and _hero.hair_groom.profile:
 			_hero.hair_groom.profile.volume_preservation = v
 	)
-	_vol_slider = vol_res[0]
-	_vol_val_label = vol_res[1]
-
-	var mel_res := _add_slider_row(vbox, "Melanin", 0.0, 1.0, 0.01, _hero.hair_groom.profile.melanin, func(v: float):
-		if _hero and _hero.hair_groom and _hero.hair_groom.profile:
-			_hero.hair_groom.profile.melanin = v
-			_hero.hair_groom.apply_shading_params()
-		if _hero and _hero.facial_groom and is_instance_valid(_hero.facial_groom) and _hero.facial_groom.profile:
-			_hero.facial_groom.profile.melanin = v
-			_hero.facial_groom.apply_shading_params()
+	_melanin_slider = slab.slider("Melanin", DemoSlider.new(0.0, 1.0, 0.01, profile.melanin), func(v: float) -> void:
+		_change_shading(func(p: StrandHairProfile, _is_beard: bool) -> void: p.melanin = v)
 	)
-	_melanin_slider = mel_res[0]
-	_melanin_val_label = mel_res[1]
-
-	var rough_res := _add_slider_row(vbox, "Fiber Roughness", 0.10, 0.75, 0.01, _hero.hair_groom.profile.roughness, func(v: float):
-		if _hero and _hero.hair_groom and _hero.hair_groom.profile:
-			_hero.hair_groom.profile.roughness = v
-			_hero.hair_groom.apply_shading_params()
-		if _hero and _hero.facial_groom and is_instance_valid(_hero.facial_groom) and _hero.facial_groom.profile:
-			_hero.facial_groom.profile.roughness = clampf(v + 0.12, 0.10, 0.85)
-			_hero.facial_groom.apply_shading_params()
+	_rough_slider = slab.slider("Roughness", DemoSlider.new(0.10, 0.75, 0.01, profile.roughness), func(v: float) -> void:
+		_change_shading(func(p: StrandHairProfile, is_beard: bool) -> void: p.roughness = clampf(v + 0.12, 0.10, 0.85) if is_beard else v)
 	)
-	_rough_slider = rough_res[0]
-	_rough_val_label = rough_res[1]
-
-	# Toggles
-	_stylized_check = _add_check(vbox, "Stylized Cel + Angel Ring [T]", false, func(on: bool):
-		if _hero and _hero.hair_groom and _hero.hair_groom.profile:
-			_hero.hair_groom.profile.stylized_enabled = on
-			_hero.hair_groom.apply_shading_params()
-		if _hero and _hero.facial_groom and is_instance_valid(_hero.facial_groom) and _hero.facial_groom.profile:
-			_hero.facial_groom.profile.stylized_enabled = on
-			_hero.facial_groom.apply_shading_params()
-	)
-	_fan_check = _add_check(vbox, "Fan Blower [F]", false, func(on: bool):
-		_wind_zone.enabled = on
-		_wind_fan_visual.visible = on
-	)
-	_lod_check = _add_check(vbox, "Continuous Distance LOD", true, func(on: bool):
-		_lod_enabled = on
-		_apply_to_all_grooms(func(g: StrandHairGroom): g.enable_lod = on)
-	)
-	_col_check = _add_check(vbox, "Show Colliders [K]", false, func(on: bool):
-		_colliders_visible = on
-		if _hero: _hero.set_colliders_visible(on)
-		if _demo_hand: _demo_hand.set_colliders_visible(on)
-		for n in _crowd_npcs:
-			if is_instance_valid(n): n.set_colliders_visible(on)
-	)
-	_guides_check = _add_check(vbox, "Show GPU Guides [U]", false, func(on: bool):
-		_guides_visible = on
-		_apply_to_all_grooms(func(g: StrandHairGroom): g.show_guide_strands = on)
-	)
-	_grid_check = _add_check(vbox, "Show Density Grid [I]", false, func(on: bool):
-		_grid_visible = on
-		_apply_to_all_grooms(func(g: StrandHairGroom): g.show_eulerian_grid = on)
-	)
-
-	# Quick camera buttons
-	var cam_row := HBoxContainer.new()
-	cam_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(cam_row)
-
-	_add_view_button(cam_row, "Front", Vector3(0.0, 1.50, 0.0), 0.42, -0.06, 0.92)
-	_add_view_button(cam_row, "Profile", Vector3(0.0, 1.46, -0.04), 1.45, -0.05, 0.96)
-	_add_view_button(cam_row, "Back", Vector3(0.0, 1.46, -0.04), 2.75, -0.08, 0.98)
-	_add_view_button(cam_row, "Wide", Vector3(0.0, 1.45, -2.5), 0.28, -0.18, 6.2)
-
-	var hint := Label.new()
-	hint.text = "←/→: Style | N: Beard | E: Headwear | Y: Anime | G: Hand | C: Crowd | P: Pause | H: UI"
-	hint.add_theme_font_size_override("font_size", 10)
-	hint.add_theme_color_override("font_color", Color(0.72, 0.74, 0.78))
-	vbox.add_child(hint)
+	var looks: Array[DemoSwitch] = slab.switches(2, [
+		["T", "Stylised", false, func(on: bool) -> void:
+			_change_shading(func(p: StrandHairProfile, _is_beard: bool) -> void: p.stylized_enabled = on)],
+		["F", "Fan", false, func(on: bool) -> void:
+			_wind_zone.enabled = on
+			_wind_fan_visual.visible = on],
+	])
+	_stylized_check = looks[0]
+	_fan_check = looks[1]
+	slab.buttons(4, [
+		["", "Front", _set_camera_view.bind(Vector3(0.0, 1.50, 0.0), 0.42, -0.06, 0.92)],
+		["", "Side", _set_camera_view.bind(Vector3(0.0, 1.46, -0.04), 1.45, -0.05, 0.96)],
+		["", "Back", _set_camera_view.bind(Vector3(0.0, 1.46, -0.04), 2.75, -0.08, 0.98)],
+		["", "Wide", _set_camera_view.bind(Vector3(0.0, 1.45, -2.5), 0.28, -0.18, 6.2)],
+	])
+	slab.keys([["Left drag", "Orbit"], ["Right drag", "Move"], ["Wheel", "Zoom"], ["Y", "Next anime style"], ["P", "Pause"]])
+	_build_stats_slab(panel)
+	panel.refresh.connect(_update_stats_hud)
 
 
-func _add_view_button(parent: Control, text: String, pivot: Vector3, yaw: float, pitch: float, dist: float) -> void:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(_set_camera_view.bind(pivot, yaw, pitch, dist))
-	parent.add_child(button)
+func _build_stats_slab(panel: DemoPanel) -> void:
+	_stats_slab = panel.add_slab("", Control.PRESET_TOP_RIGHT, 250.0)
+	_stats_slab.stats(["People", "Simulated strands", "Drawn strands", "Triangles", "Density grids", "People at each detail"])
+	_crowd_btn = _stats_slab.choice("C", "Crowd", CROWD_TIER_LABELS, _crowd_tier_idx, _set_crowd_tier)
+	_debug_btn = _stats_slab.choice("O", "Show", DEBUG_VIEW_NAMES, 0, _select_debug_mode)
+	var shows: Array[DemoSwitch] = _stats_slab.switches(1, [
+		["", "Less detail far away", true, func(on: bool) -> void:
+			_lod_enabled = on
+			_apply_to_all_grooms(func(g: StrandHairGroom) -> void: g.enable_lod = on)],
+		["K", "Colliders", false, func(on: bool) -> void:
+			_colliders_visible = on
+			if _hero: _hero.set_colliders_visible(on)
+			if _demo_hand: _demo_hand.set_colliders_visible(on)
+			for n in _crowd_npcs:
+				if is_instance_valid(n): n.set_colliders_visible(on)],
+		["U", "Simulated strands", false, func(on: bool) -> void:
+			_guides_visible = on
+			_apply_to_all_grooms(func(g: StrandHairGroom) -> void: g.show_guide_strands = on)],
+		["I", "Density grid", false, func(on: bool) -> void:
+			_grid_visible = on
+			_apply_to_all_grooms(func(g: StrandHairGroom) -> void: g.show_eulerian_grid = on)],
+	])
+	_lod_check = shows[0]
+	_col_check = shows[1]
+	_guides_check = shows[2]
+	_grid_check = shows[3]
+
+
+## Calls `change` with the profile of the hair and of the beard, and whether it is the beard's.
+func _change_shading(change: Callable) -> void:
+	if _hero == null:
+		return
+	for groom: StrandHairGroom in [_hero.hair_groom, _hero.facial_groom]:
+		if groom != null and is_instance_valid(groom) and groom.profile != null:
+			change.call(groom.profile, groom == _hero.facial_groom)
+			groom.apply_shading_params()
 
 
 func _select_head(idx: int) -> void:
@@ -1057,14 +958,10 @@ func _sync_hero_sliders() -> void:
 	if _hero == null or _hero.hair_groom == null or _hero.hair_groom.profile == null:
 		return
 	var p := _hero.hair_groom.profile
-	if _stiff_slider: _stiff_slider.set_value_no_signal(p.local_shape_stiffness)
-	if _stiff_val_label: _stiff_val_label.text = "%.2f" % p.local_shape_stiffness
-	if _vol_slider: _vol_slider.set_value_no_signal(p.volume_preservation)
-	if _vol_val_label: _vol_val_label.text = "%.2f" % p.volume_preservation
-	if _melanin_slider: _melanin_slider.set_value_no_signal(p.melanin)
-	if _melanin_val_label: _melanin_val_label.text = "%.2f" % p.melanin
-	if _rough_slider: _rough_slider.set_value_no_signal(p.roughness)
-	if _rough_val_label: _rough_val_label.text = "%.2f" % p.roughness
+	if _stiff_slider: _stiff_slider.show_value(p.local_shape_stiffness)
+	if _vol_slider: _vol_slider.show_value(p.volume_preservation)
+	if _melanin_slider: _melanin_slider.show_value(p.melanin)
+	if _rough_slider: _rough_slider.show_value(p.roughness)
 
 
 func _apply_to_all_grooms(cb: Callable) -> void:
@@ -1082,21 +979,16 @@ func _apply_to_all_grooms(cb: Callable) -> void:
 
 
 func _update_stats_hud() -> void:
-	if _stats_label == null or _hair_manager == null:
+	if _hair_manager == null:
 		return
-	var fps := Engine.get_frames_per_second()
-	var frame_ms := 1000.0 / maxf(float(fps), 1.0)
 	var st := _hair_manager.get_aggregate_stats()
 	var lc: Array = st.lod_counts
-	_stats_label.text = (
-		"FPS: %d  (%.2f ms)\n" % [fps, frame_ms]
-		+ "Active Actors: %d  (1 GPU Batch)\n" % st.actors
-		+ "Simulated Guides: %d  (16 CVs each)\n" % st.guide_strands
-		+ "Rendered Strands: %d\n" % st.render_strands
-		+ "Hair Triangles: %s\n" % _fmt_int(st.triangles)
-		+ "Eulerian Grids: %d / %d\n" % [st.active_grids, StrandHairManager.MAX_GRID_SLOTS]
-		+ "LOD Tiers [L0/L1/L2/L3]: %d / %d / %d / %d" % [lc[0], lc[1], lc[2], lc[3]]
-	)
+	_stats_slab.stat("People", str(st.actors))
+	_stats_slab.stat("Simulated strands", _fmt_int(st.guide_strands))
+	_stats_slab.stat("Drawn strands", _fmt_int(st.render_strands))
+	_stats_slab.stat("Triangles", _fmt_int(st.triangles))
+	_stats_slab.stat("Density grids", "%d of %d" % [st.active_grids, StrandHairManager.MAX_GRID_SLOTS])
+	_stats_slab.stat("People at each detail", "%d, %d, %d, %d" % [lc[0], lc[1], lc[2], lc[3]])
 
 
 static func _fmt_int(v: int) -> String:
@@ -1115,71 +1007,3 @@ static func _get_color_names() -> Array[String]:
 	for c in COLOR_PRESETS:
 		names.append(c.name)
 	return names
-
-
-static func _style_panel(p: PanelContainer) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.08, 0.11, 0.80)
-	sb.border_color = Color(1.0, 1.0, 1.0, 0.12)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
-	p.add_theme_stylebox_override("panel", sb)
-
-
-static func _add_option_row(parent: VBoxContainer, label_txt: String, items: Array, initial: int, on_sel: Callable) -> OptionButton:
-	var hbox := HBoxContainer.new()
-	parent.add_child(hbox)
-	var lbl := Label.new()
-	lbl.text = label_txt
-	lbl.custom_minimum_size.x = 112
-	lbl.add_theme_font_size_override("font_size", 12)
-	hbox.add_child(lbl)
-	var opt := OptionButton.new()
-	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for it in items:
-		opt.add_item(str(it))
-	opt.select(initial)
-	opt.item_selected.connect(on_sel)
-	opt.focus_mode = Control.FOCUS_NONE
-	hbox.add_child(opt)
-	return opt
-
-
-static func _add_slider_row(parent: VBoxContainer, label_txt: String, min_v: float, max_v: float, step_v: float, init_v: float, on_chg: Callable) -> Array:
-	var hbox := HBoxContainer.new()
-	parent.add_child(hbox)
-	var lbl := Label.new()
-	lbl.text = label_txt
-	lbl.custom_minimum_size.x = 104
-	lbl.add_theme_font_size_override("font_size", 12)
-	hbox.add_child(lbl)
-	var sld := HSlider.new()
-	sld.min_value = min_v
-	sld.max_value = max_v
-	sld.step = step_v
-	sld.value = init_v
-	sld.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sld.focus_mode = Control.FOCUS_NONE
-	hbox.add_child(sld)
-	var vlbl := Label.new()
-	vlbl.custom_minimum_size.x = 46
-	vlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	vlbl.add_theme_font_size_override("font_size", 11)
-	vlbl.text = "%.2f" % init_v
-	hbox.add_child(vlbl)
-	sld.value_changed.connect(func(v: float):
-		vlbl.text = "%.2f" % v
-		on_chg.call(v)
-	)
-	return [sld, vlbl]
-
-
-static func _add_check(parent: VBoxContainer, txt: String, init_v: bool, on_tog: Callable) -> CheckButton:
-	var cb := CheckButton.new()
-	cb.text = txt
-	cb.button_pressed = init_v
-	cb.add_theme_font_size_override("font_size", 12)
-	cb.focus_mode = Control.FOCUS_NONE
-	cb.toggled.connect(on_tog)
-	parent.add_child(cb)
-	return cb

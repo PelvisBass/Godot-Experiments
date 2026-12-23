@@ -7,6 +7,12 @@ enum View { DRIVER, CHASE, ON_FOOT }
 
 const Face := RetroSignPainter.Face
 const Grade := RetroreflectiveMaterial.Grade
+const VIEW_NAMES: PackedStringArray = ["Driver", "Chase", "Flashlight", "Their headlights", "Beside their lamp", "Rainbow"]
+## Key, name and variable of everything that is on or off.
+const SWITCHES: Array[Array] = [
+	[KEY_L, "Headlights", &"_headlights"], [KEY_B, "High beam", &"_high_beam"], [KEY_F, "Flashlight", &"_flashlight_on"],
+	[KEY_N, "Other car", &"_other_on"], [KEY_R, "Effect", &"_retro_on"],
+]
 const EYE_HEIGHT: float = 1.68
 const CHASE_SPREAD: float = 5.0
 const GLARE_LIMIT: float = 0.9 # for this scene's exposure
@@ -35,9 +41,9 @@ var _flashlight_on: bool = true
 var _other_on: bool = false
 var _retro_on: bool = true
 
-var _hud: Control = null
-var _readout: Label = null
-var _state: Label = null
+var _slab: DemoSlab = null
+var _view_choice: DemoChoice = null
+var _switches: Array[DemoButton] = [] # in the order of SWITCHES, then the moon
 
 
 func _ready() -> void:
@@ -540,11 +546,11 @@ func _apply_state() -> void:
 	for material: RetroreflectiveMaterial in _materials:
 		material.set_shader_parameter(&"retro_enabled", _retro_on)
 		material.set_shader_parameter(&"viewer_spread", spread)
-	if _state != null:
-		_state.text = "View: %s\nHeadlights: %s   Flashlight: %s\nOther car: %s   Retroreflection: %s" % [
-			["Driver", "Chase camera", "On foot"][_view],
-			("high beam" if _high_beam else "low beam") if _headlights else "off",
-			"on" if _flashlight.visible else "off", "on" if _other_on else "off", "on" if _retro_on else "OFF"]
+	if _slab != null:
+		_view_choice.select(_view)
+		for i: int in SWITCHES.size():
+			_switches[i].active = get(SWITCHES[i][2])
+		_switches[-1].active = _moon.light_energy > 0.5
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -564,25 +570,25 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_C:
 				_set_view(((_view + 1) % View.size()) as View)
 				return
-			KEY_L:
-				_headlights = not _headlights
-			KEY_B:
-				_high_beam = not _high_beam
-			KEY_F:
-				_flashlight_on = not _flashlight_on
-			KEY_N:
-				_other_on = not _other_on
-			KEY_R:
-				_retro_on = not _retro_on
 			KEY_M:
-				_moon.light_energy = 1.2 if _moon.light_energy < 0.5 else 0.01
-			KEY_H:
-				_hud.visible = not _hud.visible
-		_apply_state()
+				_toggle_moon()
+		for entry: Array in SWITCHES:
+			if key == entry[0]:
+				_toggle(entry[2])
+
+
+func _toggle(what: StringName) -> void:
+	set(what, not get(what))
+	_apply_state()
+
+
+func _toggle_moon() -> void:
+	_moon.light_energy = 1.2 if _moon.light_energy < 0.5 else 0.01
+	_apply_state()
 
 
 func _process(delta: float) -> void:
-	if _camera == null or _hud == null:
+	if _camera == null:
 		return
 	var forward: float = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	var side: float = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
@@ -601,7 +607,6 @@ func _process(delta: float) -> void:
 			_camera.transform = _car.transform * Transform3D(look, Vector3(-0.35, 1.22, -1.15))
 		else:
 			_camera.transform = _car.transform * Transform3D(look, look * Vector3(0.0, 0.6, 6.0) + Vector3(0.0, 1.5, 0.0))
-	_update_readout()
 
 
 ## Angles at the sign nearest to the middle of the screen, for the lamp that lights it best.
@@ -616,7 +621,9 @@ func _update_readout() -> void:
 			best_dot = aligned
 			best = target
 	if best == null:
-		_readout.text = "Look at a sign to read its angles"
+		_slab.stat("Sign", "look at one")
+		_slab.stat("Angle, eye to lamp", "–")
+		_slab.stat("Angle, lamp to sign", "–")
 		return
 	var lamps: Array[Node3D] = []
 	if _flashlight.visible:
@@ -633,64 +640,40 @@ func _update_readout() -> void:
 		if angle < smallest:
 			smallest = angle
 			entrance = rad_to_deg((lamp.global_position - at).angle_to(best.global_basis.z))
-	if lamps.is_empty():
-		_readout.text = "%.0f m to sign, no lamp on" % eye.distance_to(at)
-	else:
-		_readout.text = "%.0f m to sign\nEye to lamp, seen from sign: %.2f°\nLamp to sign normal: %.0f°" % [eye.distance_to(at), smallest, entrance]
+	_slab.stat("Sign", "%.0f m away" % eye.distance_to(at))
+	_slab.stat("Angle, eye to lamp", "no lamp on" if lamps.is_empty() else "%.2f°" % smallest)
+	_slab.stat("Angle, lamp to sign", "–" if lamps.is_empty() else "%.0f°" % entrance)
 
 
 # --- HUD -------------------------------------------------------------------------------------------------------
 
 func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.position = Vector2(14.0, 14.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.04, 0.06, 0.78)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(12.0)
-	panel.add_theme_stylebox_override(&"panel", style)
-	layer.add_child(panel)
-	_hud = panel
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(300.0, 0.0)
-	panel.add_child(box)
-	_label(box, "Retroreflection", 18)
-	_state = _label(box, "", 13)
-	_readout = _label(box, "", 13)
-	_readout.add_theme_color_override(&"font_color", Color(1.0, 0.85, 0.45))
-	_readout.custom_minimum_size.y = 58.0
-	_slider(box, "Brightness", &"brightness", 0.0, 3.0, 1.0)
-	_slider(box, "Rainbow", &"dispersion", 0.0, 1.5, 0.35)
-	_slider(box, "Dirt", &"dirt", 0.0, 1.0, 0.0)
-	_slider(box, "Frost", &"frost", 0.0, 1.0, 0.0)
-	_slider(box, "Water", &"wetness", 0.0, 1.0, 0.0)
-	_label(box, "1 driver   2 chase   3 flashlight\n4 someone else's light   5 beside their lamp   6 rainbow\nWASD move   Shift run   Right mouse look   C view\nL headlights   B high beam   F flashlight\nN other car   R retroreflection   M moon   H hide", 11)
+	var panel := DemoPanel.new()
+	add_child(panel)
+	var slab: DemoSlab = panel.add_slab("Retroreflection")
+	slab.stats(["Sign", "Angle, eye to lamp", "Angle, lamp to sign"])
+	_view_choice = slab.choice("C", "Camera", ["Driver", "Chase camera", "On foot"], _view, func(view: int) -> void: _set_view(view as View))
+	slab.section("Light")
+	var list: Array = []
+	for entry: Array in SWITCHES:
+		list.append([OS.get_keycode_string(entry[0]), entry[1], _toggle.bind(entry[2])])
+	list.append(["M", "Moon", _toggle_moon])
+	_switches = slab.buttons(2, list)
+	slab.section("Signs")
+	_slider(slab, "Brightness", &"brightness", 0.0, 3.0, 1.0)
+	_slider(slab, "Rainbow", &"dispersion", 0.0, 1.5, 0.35)
+	_slider(slab, "Dirt", &"dirt", 0.0, 1.0, 0.0)
+	_slider(slab, "Frost", &"frost", 0.0, 1.0, 0.0)
+	_slider(slab, "Water", &"wetness", 0.0, 1.0, 0.0)
+	slab.section("Views")
+	slab.numbered(2, VIEW_NAMES, go_to, "", 1)
+	slab.keys([["W A S D", "Drive or walk"], ["Right drag", "Look"], ["Shift", "Run"]])
+	_slab = slab
+	panel.refresh.connect(_update_readout)
 
 
-func _label(parent: Control, text: String, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override(&"font_size", font_size)
-	parent.add_child(label)
-	return label
-
-
-func _slider(parent: Control, title: String, parameter: StringName, low: float, high: float, value: float) -> void:
-	var row := HBoxContainer.new()
-	parent.add_child(row)
-	var label: Label = _label(row, title, 12)
-	label.custom_minimum_size.x = 80.0
-	var slider := HSlider.new()
-	slider.focus_mode = Control.FOCUS_NONE
-	slider.min_value = low
-	slider.max_value = high
-	slider.step = 0.01
-	slider.value = value
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.value_changed.connect(func(amount: float) -> void:
+func _slider(slab: DemoSlab, title: String, parameter: StringName, low: float, high: float, value: float) -> void:
+	slab.slider(title, DemoSlider.new(low, high, 0.01, value), func(amount: float) -> void:
 		for material: RetroreflectiveMaterial in _materials:
 			if parameter != &"dispersion" or RetroreflectiveMaterial.GRADES[material.grade][&"dispersion"] > 0.0:
 				material.set_shader_parameter(parameter, amount))
-	row.add_child(slider)

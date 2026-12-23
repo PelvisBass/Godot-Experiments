@@ -29,7 +29,7 @@ Open the project in Godot 4.8. **F5** starts the [menu](menu/overview.md), which
 docs/<name>/                 architecture, integration, limitations, measurements
 experiments/<name>/system/   the portable module, with its shaders
 experiments/<name>/demo/     showcase scenes and their assets
-menu/                        the start screen; no experiment depends on it
+menu/                        the start screen and the control panels of the demos; no `system/` folder depends on it
 ```
 
 ## Taking a module into a game

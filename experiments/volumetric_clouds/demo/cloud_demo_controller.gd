@@ -7,10 +7,12 @@ extends Node3D
 ## mouse wheel changes base speed. 1-6 camera bookmarks. F1-F7 weather presets.
 ## T time of day (hold), Y style preset, G quality, U debug view, P pause clouds drift, H HUD.
 
-const WEATHER_NAMES := ["Clear", "Fair Cumulus", "Partly Cloudy", "Overcast", "Rain", "Storm", "Thunderheads"]
-const STYLE_NAMES := ["Realistic", "Soft Painterly", "Cel Shaded", "Ink Outline"]
+const WEATHER_NAMES := ["Clear", "Fair cumulus", "Partly cloudy", "Overcast", "Rain", "Storm", "Thunderheads"]
+const STYLE_NAMES := ["Realistic", "Painterly", "Cel shaded", "Ink outline"]
 const QUALITY_NAMES := ["Low", "Medium", "High", "Ultra"]
-const DEBUG_NAMES := ["Off", "Step count", "Weather map", "Distance/altitude bands", "Direct light only", "Ambient only", "Cloud-top altitude"]
+const DEBUG_NAMES := ["Finished picture", "Step count", "Weather map", "Distance bands", "Direct light", "Ambient light", "Height of the tops"]
+
+const VIEW_NAMES := ["On the ground", "Cloud base", "Inside", "Above", "Mountain top", "Far and high"]
 
 const TERRAIN_SIZE := 30000.0
 const TERRAIN_RES := 600
@@ -31,9 +33,10 @@ var debug_idx := 0
 var base_speed := 60.0
 var yaw := 0.0
 var pitch := 0.0
-var hud: Label
-var hud_panel: PanelContainer
-var _fps_ema := 60.0
+var _slab: DemoSlab
+var _choices: Array[DemoChoice] = [] # weather, style, quality, debug view
+var _time_slider: DemoSlider
+var _drift_switch: DemoSwitch
 var _paused_drift := false
 
 
@@ -243,6 +246,11 @@ func set_debug(i: int) -> void:
 	clouds.debug_view = debug_idx
 
 
+func set_drifting(on: bool) -> void:
+	_paused_drift = not on
+	clouds.drift_scale = 1.0 if on else 0.0
+
+
 func set_time_of_day(h: float) -> void:
 	time_of_day = fposmod(h, 24.0)
 	_apply_time_of_day()
@@ -303,15 +311,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_U:
 				set_debug(debug_idx + 1)
 			KEY_P:
-				_paused_drift = not _paused_drift
-				clouds.drift_scale = 0.0 if _paused_drift else 1.0
-			KEY_H:
-				hud_panel.visible = not hud_panel.visible
+				set_drifting(_paused_drift)
 
 
 func _process(delta: float) -> void:
-	if delta > 0.0:
-		_fps_ema = lerpf(_fps_ema, 1.0 / delta, clampf(delta * 4.0, 0.0, 1.0))
 	if Input.is_key_pressed(KEY_T):
 		set_time_of_day(time_of_day + delta * (3.0 if not Input.is_key_pressed(KEY_SHIFT) else -3.0))
 	elif weather != null and weather.is_transitioning():
@@ -331,28 +334,31 @@ func _process(delta: float) -> void:
 		cam.global_position += (b.x * mv.x + Vector3.UP * mv.y + b.z * mv.z).normalized() * sp * delta
 		var floor_y := _terrain_height(cam.global_position.x, cam.global_position.z) + 2.0
 		cam.global_position.y = maxf(cam.global_position.y, maxf(floor_y, 1.0))
-	_update_hud()
 
 
 func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	hud_panel = PanelContainer.new()
-	hud_panel.position = Vector2(16, 16)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.07, 0.1, 0.72)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(12)
-	hud_panel.add_theme_stylebox_override("panel", sb)
-	hud = Label.new()
-	hud.add_theme_font_size_override("font_size", 14)
-	hud_panel.add_child(hud)
-	layer.add_child(hud_panel)
+	var panel := DemoPanel.new()
+	add_child(panel)
+	_slab = panel.add_slab("Volumetric clouds")
+	_slab.stats(["Height", "Cloud cover", "Flying speed"])
+	_choices = [
+		_slab.choice("F1 – F7", "Weather", WEATHER_NAMES, weather_idx, set_weather),
+		_slab.choice("Y", "Style", STYLE_NAMES, style_idx, set_style),
+		_slab.choice("G", "Quality", QUALITY_NAMES, quality_idx, set_quality),
+		_slab.choice("U", "Show", DEBUG_NAMES, debug_idx, set_debug),
+	]
+	_time_slider = _slab.slider("Time of day", DemoSlider.new(0.0, 23.95, 0.05, time_of_day), set_time_of_day)
+	_time_slider.wording = func(hours: float) -> String: return "%02d:%02d" % [int(hours), int(fmod(hours, 1.0) * 60.0)]
+	_drift_switch = _slab.switches(1, [["P", "Clouds drift", true, set_drifting]])[0]
+	_slab.section("Views")
+	_slab.numbered(2, VIEW_NAMES, set_bookmark, "", 1)
+	_slab.keys([
+		["Right drag", "Look"], ["W A S D", "Fly"], ["Shift", "10× faster"], ["Wheel", "Speed"], ["T", "Later"], ["Shift T", "Earlier"],
+	])
+	panel.refresh.connect(_update_hud)
 
 
 func _update_hud() -> void:
-	if hud == null:
-		return
 	var w: Dictionary = clouds.get_weather_values()
 	var alt := cam.global_position.y
 	var where := "below the clouds"
@@ -360,10 +366,12 @@ func _update_hud() -> void:
 		if alt > float(w["cloud_top_altitude"]):
 			where = "above the clouds"
 		elif alt > float(w["cloud_base_altitude"]):
-			where = "inside the cloud layer"
-	var cov: float = w.get("cloud_coverage", 0.0)
-	hud.text = "Volumetric Clouds\nFPS %d | Altitude %d m (%s) | Speed %d m/s\nWeather [F1-F7]: %s%s  coverage %.2f\nStyle [Y]: %s | Quality [G]: %s | Debug [U]: %s\nTime [T/Shift+T]: %02d:%02d | Views [1-6] | RMB look, WASD/QE fly, Shift x10, wheel speed" % [
-		int(_fps_ema), int(alt), where, int(base_speed), WEATHER_NAMES[weather_idx],
-		" (blending)" if weather.is_transitioning() else "", cov,
-		STYLE_NAMES[style_idx], QUALITY_NAMES[quality_idx], DEBUG_NAMES[debug_idx],
-		int(time_of_day), int(fmod(time_of_day, 1.0) * 60.0)]
+			where = "among the clouds"
+	_slab.stat("Height", "%d m, %s" % [int(alt), where])
+	_slab.stat("Cloud cover", "%d%%%s" % [roundi(float(w.get("cloud_coverage", 0.0)) * 100.0), ", changing" if weather.is_transitioning() else ""])
+	_slab.stat("Flying speed", "%d m/s" % int(base_speed))
+	var chosen: Array[int] = [weather_idx, style_idx, quality_idx, debug_idx]
+	for i: int in chosen.size():
+		_choices[i].select(chosen[i])
+	_time_slider.show_value(time_of_day)
+	_drift_switch.set_pressed_no_signal(not _paused_drift)
