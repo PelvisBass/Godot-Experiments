@@ -158,6 +158,20 @@ float foam_top(vec3 p) {
 	return foam_thickness - min(foam_thickness * 0.5, 0.0022) * value_noise(p * 210.0);
 }
 
+// The hollows between the lumps get less light.
+float foam_top_shade(vec3 p) {
+	return mix(0.88, 0.52, value_noise(p * 210.0));
+}
+
+// Normal of the lumpy top of the foam; n is the normal of the liquid below it.
+vec3 foam_top_normal(vec3 p, vec3 n) {
+	const float e = 0.0007;
+	float top = foam_top(p);
+	vec3 slope = vec3(foam_top(p + vec3(e, 0.0, 0.0)), foam_top(p + vec3(0.0, e, 0.0)), foam_top(p + vec3(0.0, 0.0, e))) - top;
+	slope /= e;
+	return normalize(n - (slope - n * dot(slope, n)));
+}
+
 // Foam seen up close: bubbles of two sizes, coarser towards the top where the foam drains first.
 // xyz = shading normal offset, w = brightness (dark in the gaps between bubbles).
 vec4 foam_detail(vec3 p, float height, float pixel) {
@@ -451,10 +465,28 @@ void fragment() {
 		bool at_stopper = p.y > stopper_y;
 		if (!at_wall && !at_surface && !at_stopper) {
 			// Far from the surface's fine detail its plane bounds the step; near it, stay careful.
-			float clearance = abs(h) - (medium == GAS ? foam_thickness * 1.2 : 0.0);
-			float detail = meniscus_height * exp(-wall / CAPILLARY_LENGTH) + ripple_amplitude + 0.0003;
-			float slope = max(abs(dot(d, surface_plane.xyz)), 0.08);
-			float to_surface = clearance > detail * 4.0 && surface_bowl < 0.01 ? (clearance - detail) / slope : clearance * 0.6;
+			float clearance = abs(h);
+			float to_surface = 0.0;
+			if (foam_thickness > 0.0002) {
+				if (medium == GAS) {
+					// The foam ends at foam_thickness at the latest. Among its lumps, go by the distance to them.
+					clearance = h - foam_thickness;
+					if (clearance < 0.0015) {
+						clearance = max(clearance, h - foam_top(p));
+					}
+				}
+				// Foam has no meniscus, so a ray that moves away from it is free to go.
+				float detail = ripple_amplitude + 0.0003;
+				float approach = dot(d, surface_plane.xyz) * (medium == GAS ? -1.0 : 1.0);
+				to_surface = clearance * 0.6;
+				if (surface_bowl < 0.01 && clearance > detail * (approach > 0.0 ? 4.0 : 1.5)) {
+					to_surface = approach > 0.0 ? (clearance - detail) / max(approach, 0.02) : 1.0;
+				}
+			} else {
+				float detail = meniscus_height * exp(-wall / CAPILLARY_LENGTH) + ripple_amplitude + 0.0003;
+				float slope = max(abs(dot(d, surface_plane.xyz)), 0.08);
+				to_surface = clearance > detail * 4.0 && surface_bowl < 0.01 ? (clearance - detail) / slope : clearance * 0.6;
+			}
 			p += d * max(min(wall, to_surface), EPS);
 			continue;
 		}
@@ -502,8 +534,9 @@ void fragment() {
 		if (foam_thickness > 0.0002) {
 			bool below = medium == LIQUID;
 			vec4 detail = foam_detail(p, below ? 0.0 : foam_thickness, pixel);
-			albedo += through * foam_color * (below ? 0.55 : 1.0) * detail.w;
-			lit_normal = normalize((below ? -n : n) + detail.xyz);
+			// Light reaches the underside through the foam, so both sides are lit from above.
+			albedo += through * foam_color * (below ? 0.55 : foam_top_shade(p)) * detail.w;
+			lit_normal = normalize((below ? n : foam_top_normal(p, n)) + detail.xyz);
 			finished = true;
 			break;
 		}
@@ -531,6 +564,19 @@ void fragment() {
 		d = r;
 		p -= facing * EPS * 3.0;
 		segment_start = p;
+	}
+
+	if (!finished && medium != GLASS && foam_thickness > 0.0002 && shape(p).x < 0.0) {
+		float h = height_above(p, 0.0);
+		if (h > -0.002 && h < foam_thickness + 0.002) {
+			// Skimmed along the foam until the steps ran out.
+			if (medium == LIQUID) {
+				through *= exp(-ext_liquid * distance(segment_start, p));
+			}
+			albedo += through * foam_color * (medium == LIQUID ? 0.55 : foam_top_shade(p));
+			lit_normal = surface_plane.xyz;
+			finished = true;
+		}
 	}
 
 	float alpha = 1.0;

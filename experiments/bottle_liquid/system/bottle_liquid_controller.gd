@@ -35,6 +35,10 @@ const SUBSTEPS: int = 4
 ## Smoothing (s) of the measured acceleration; hides the stair-steps of hand- or script-moved bottles.
 const ACCEL_SMOOTHING: float = 0.025
 const MAX_TILT: float = 1.3
+## Thinnest foam (m) that a tilt can spread it to. The renderer draws bare liquid below 0.0002.
+const FOAM_FILM: float = 0.0004
+## Depth (m) of the hollows in the top of the foam, as in bottle_trace.gdshader.
+const FOAM_LUMPS: float = 0.0022
 const GLASS_SHADOW: float = 0.28
 ## With coloured light added on top, the shadow map only has to hold back the light the liquid bends away.
 const POOLED_SHADOW: float = 0.88
@@ -71,6 +75,10 @@ var _since_moved: float = 0.0
 var _solved_normal: Vector3 = Vector3.ZERO
 var _solved_fill: float = -1.0
 var _plane_offset: float = 0.0
+var _solved_foam: float = -1.0
+var _foam_depth: float = 0.0
+var _level_fill: float = -1.0
+var _level_offset: float = 0.0
 var _pooled: bool = false
 var _next_light_search: float = 0.0
 
@@ -85,6 +93,7 @@ func rebuild_bottle(shape: BottleMeshGenerator.BottleShape) -> void:
 	bottle_shape = shape
 	_geometry = BottleMeshGenerator.generate(shape, radial_segments)
 	_solved_fill = -1.0
+	_level_fill = -1.0
 	_motion_ready = false
 
 	if hull_mesh_instance == null:
@@ -171,6 +180,8 @@ func get_foot_offset() -> float:
 	return -_geometry.hull_min_y
 
 
+## Thickness of the foam (m) while the bottle stands upright. Tilted, the same foam spreads over a larger
+## surface and gets thinner.
 func get_foam_thickness() -> float:
 	if profile == null or fill_ratio <= 0.001:
 		return 0.0
@@ -274,6 +285,11 @@ func _process(delta: float) -> void:
 		_plane_offset = _solve_plane_offset(normal, fill_ratio)
 		_solved_fill = fill_ratio
 		_solved_normal = normal
+		_solved_foam = -1.0
+	var foam: float = get_foam_thickness()
+	if foam != _solved_foam:
+		_foam_depth = _solve_foam_depth(normal, foam)
+		_solved_foam = foam
 
 	# A spinning liquid takes the shape of a paraboloid, w^2 r^2 / 2g; only while the bottle stands up.
 	var standing: float = clampf(up.y, 0.0, 1.0)
@@ -285,7 +301,7 @@ func _process(delta: float) -> void:
 	m.set_shader_parameter("surface_bowl", bowl)
 	m.set_shader_parameter("up_local", up)
 	m.set_shader_parameter("ripple_amplitude", 0.0022 * ripple_energy)
-	m.set_shader_parameter("foam_thickness", get_foam_thickness())
+	m.set_shader_parameter("foam_thickness", _foam_depth)
 	m.set_shader_parameter("bubble_density", clampf(profile.bubble_density + profile.shake_bubble_boost * agitation, 0.0, 1.0))
 	m.set_shader_parameter("agitation", agitation)
 	m.set_shader_parameter("stopper_y", _geometry.cavity_max_y if has_stopper else 10.0)
@@ -348,17 +364,42 @@ func _find_light() -> DirectionalLight3D:
 func _solve_plane_offset(normal: Vector3, fill: float) -> float:
 	var ny: float = normal.y
 	var nr: float = sqrt(normal.x * normal.x + normal.z * normal.z)
-	var lo: float = INF
-	var hi: float = -INF
+	var span: Vector2 = _cavity_span(ny, nr)
+	if fill <= 0.001:
+		return span.x - 0.05
+	if fill >= 0.999:
+		return span.y + 0.05
+	return _solve_height(ny, nr, fill * _geometry.cavity_volume, span.x, span.y)
+
+
+## Thickness of the foam on the tilted surface: as much foam as `upright` metres of it on a level bottle.
+func _solve_foam_depth(normal: Vector3, upright: float) -> float:
+	if upright < FOAM_FILM:
+		return upright
+	if fill_ratio != _level_fill:
+		_level_offset = _solve_plane_offset(Vector3.UP, fill_ratio)
+		_level_fill = fill_ratio
+	var foam_volume: float = _volume_below(1.0, 0.0, _level_offset + upright) - _volume_below(1.0, 0.0, _level_offset)
+	var ny: float = normal.y
+	var nr: float = sqrt(normal.x * normal.x + normal.z * normal.z)
+	var top: float = _cavity_span(ny, nr).y
+	var target: float = _volume_below(ny, nr, _plane_offset) + foam_volume
+	if target >= 0.999 * _geometry.cavity_volume:
+		return maxf(top - _plane_offset, 0.0) + FOAM_LUMPS # no gas left
+	return maxf(_solve_height(ny, nr, target, _plane_offset, top) - _plane_offset, FOAM_FILM)
+
+
+## Lowest and highest point of the cavity along the normal.
+func _cavity_span(ny: float, nr: float) -> Vector2:
+	var span := Vector2(INF, -INF)
 	for s: Vector3 in _geometry.slabs:
 		var reach: float = nr * s.y + absf(ny) * s.z * 0.5
-		lo = minf(lo, ny * s.x - reach)
-		hi = maxf(hi, ny * s.x + reach)
-	if fill <= 0.001:
-		return lo - 0.05
-	if fill >= 0.999:
-		return hi + 0.05
-	var target: float = fill * _geometry.cavity_volume
+		span.x = minf(span.x, ny * s.x - reach)
+		span.y = maxf(span.y, ny * s.x + reach)
+	return span
+
+
+func _solve_height(ny: float, nr: float, target: float, lo: float, hi: float) -> float:
 	for i: int in range(12):
 		var mid: float = 0.5 * (lo + hi)
 		if _volume_below(ny, nr, mid) < target:
@@ -368,25 +409,37 @@ func _solve_plane_offset(normal: Vector3, fill: float) -> float:
 	return 0.5 * (lo + hi)
 
 
-## Volume of the cavity below a plane: every slab is a disc, cut along a chord by the plane.
+## Volume of the cavity below a plane. Every slab is a disc; the part of it below is exact.
 func _volume_below(ny: float, nr: float, d: float) -> float:
 	var sum: float = 0.0
 	for i: int in range(_geometry.slabs.size()):
 		var s: Vector3 = _geometry.slabs[i]
 		var half: float = absf(ny) * s.z * 0.5
-		var reach: float = nr * s.y + half
+		var across: float = nr * s.y
 		var x: float = d - ny * s.x
-		if x >= reach:
+		if x >= across + half:
 			sum += _geometry.slab_volumes[i]
-		elif x > -reach:
+		elif x > -across - half:
 			var fraction: float
-			if nr * s.y < half:
-				fraction = 0.5 + 0.5 * x / reach
-			else:
-				var u: float = x / reach
+			if across < half * 1e-4:
+				fraction = 0.5 + 0.5 * x / half
+			elif half < across * 1e-4:
+				var u: float = clampf(x / across, -1.0, 1.0)
 				fraction = (acos(-u) + u * sqrt(1.0 - u * u)) / PI
+			else:
+				fraction = (_chord_integral((x + half) / across) - _chord_integral((x - half) / across)) * across / (2.0 * half)
 			sum += _geometry.slab_volumes[i] * fraction
 	return sum
+
+
+## Integral from -1 to u of the share of a unit disc that lies below a chord at that height.
+static func _chord_integral(u: float) -> float:
+	if u <= -1.0:
+		return 0.0
+	if u >= 1.0:
+		return u
+	var w: float = 1.0 - u * u
+	return (u * acos(-u) + sqrt(w) * (1.0 - w / 3.0)) / PI
 
 
 # --- Helpers -------------------------------------------------------------------------------------

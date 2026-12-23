@@ -31,7 +31,11 @@ thickness all come from that and are not drawn on.
 `ω² = g·k·tanh(k·h)` with `k = 1.841 / R`, so small bottles slosh faster than big ones and a nearly empty one
 slower than a full one. Viscosity sets the damping. The plane height is then solved so the volume is right at any tilt.
 
-**Foam and bubbles.** Foam is an opaque layer on the surface that grows when shaken and drains. Bubbles are
+**Foam and bubbles.** Foam is an opaque, lumpy layer on the surface that grows when shaken and drains. It is visible
+from every side; from below it is lit through the foam. Near it a ray steps by its real distance to the lumps, and one
+that still runs out of steps while skimming along it counts as a hit. The foam keeps its volume like the liquid does:
+thickness settings mean a bottle standing upright, and on its side the same foam spreads into a thinner layer (14 mm of
+beer foam becomes 3.6 mm). Bubbles are
 rising spheres tested along the ray, with the bright ring that total reflection gives them.
 
 **Light through the bottle.** A round bottle of liquid is a lens. For every surface point in a box around the
@@ -46,7 +50,7 @@ how bright the shadow already is, and `light_pool_strength = 0` returns to the p
 | Part | Status |
 | :--- | :--- |
 | Refraction, total reflection, absorption | Traced, one path per pixel. The weaker branch at each boundary only adds a blurred environment colour |
-| Volume | Conserved at every angle; worst error measured 0.7% of the bottle |
+| Volume | Conserved at every angle; worst error measured 0.3% of the bottle. The foam's volume is conserved too, down to a 0.4 mm film |
 | Slosh | First mode only: the surface tilts and ripples but never breaks, splashes or pours |
 | Foam, bubbles | Procedural. No bubble is tracked |
 | Light through the bottle onto the table | Refracted through a cylinder and tinted by the real path length. Base, shoulders and the surface do not focus; directional light only |
@@ -61,6 +65,8 @@ how bright the shadow already is, and `light_pool_strength = 0` returns to the p
   bottles.
 - The distance fields of the four shapes ship in `system/baked/`. After changing an outline, call
   `BottleMeshGenerator.save_baked_shapes()`; until then the changed shape is baked at first use (60 to 120 ms).
+- Without foam, the surface seen from above has a slight grey haze: some rays run out of their 72 steps. 160 steps remove
+  it but cost 0.4 to 0.6 ms with a whiskey or honey bottle filling the view at 1920x1080.
 - Uniform scale only.
 
 ## Use
@@ -102,7 +108,8 @@ RTX 5070, Ryzen 5 9600X, Godot 4.8 stable, December 2026.
 | One bottle filling most of the frame, whole demo, 1600x900 | 2.2 ms GPU |
 | Light through all six bottles, same view | 0.07 to 0.08 ms GPU |
 | First bottle of a shape, baked file / no file | 1.9 to 2.8 ms / 58 to 118 ms CPU |
-| Solving the liquid plane once | 0.06 to 0.07 ms CPU, only when the tilt changes |
+| Solving the liquid plane once | 0.09 to 0.11 ms CPU, only when the tilt changes |
+| Solving the foam's thickness once | 0.11 to 0.13 ms CPU, only when the tilt or the foam changes |
 | Same shake at 30, 60, 144 and 700 fps | Agitation 0.06 to 0.10, no foam difference |
 
 ## References
