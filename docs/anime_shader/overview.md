@@ -30,7 +30,7 @@ These are drawn effects, not a simulation of skin or hair.
 ![The painted shadow with light from the front to the back, from the other side, and eyes through the hair, off and on](../images/anime_face.jpg)
 
 The look follows how anime and games in that style draw faces: hard edges, a shadow line that curves as on a ball, one
-small shadow beside the nose, a lit patch under the far eye, muted tan instead of pink, and always a shadow of the fringe on
+small shadow beside the nose, muted tan instead of pink, and always a shadow of the fringe on
 the forehead. References: [shading an anime face in different light](https://www.animeoutline.com/how-to-shade-an-anime-face-in-different-lighting/),
 the [face shadow workflow of Anime Shading Plus](https://erichu33.github.io/ASPDocs/en/articles/face-shadow-map-creation-and-baking-workflow.html),
 a [breakdown of Genshin Impact's character shader](https://adrianmendez.artstation.com/projects/wJZ4Gg) and
@@ -61,7 +61,9 @@ To make a map, draw black and white pictures on the layout of the face texture, 
 straight ahead, the last for light from behind, evenly spaced around the character's left side. Each lit area has to lie
 inside the one before. Create an `AnimeFaceMap` resource, put them in, choose an `.exr` to save to and press
 **Make the map**. Nine drawings do, more give finer control where shapes meet. Shino has 17 (3.2 seconds at 512 × 512), see
-`demo/assets/shino/source/`. Turn on `face_shadow_mirrored` for such a one-sided map; the texture layout has to be
+`demo/assets/shino/source/`. Check a map at many
+angles in between: a separate lit patch under the far eye is common in drawings, but looked wrong here while the edge passed
+it, so Shino has none. Turn on `face_shadow_mirrored` for such a one-sided map; the texture layout has to be
 symmetrical. Settings that suit it: `shade_border` 0.5, `shade_blur` 0.006, `edge_width` 0, `shade_receive` 0.
 
 Maps for lilToon have the same red, green and blue channels. Set `face_shadow_from` to 60 and `face_shadow_to` to 120,
