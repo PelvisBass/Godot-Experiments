@@ -13,6 +13,9 @@ class Gpu:
 	var pipeline: RID
 	var light: RID
 	var points: RID
+	var raw: RID     # only for the Mobile renderer: the last reading of each character
+	var nearest: RID
+	var empty: RID
 
 	func create(file: RDShaderFile) -> void:
 		rd = RenderingServer.get_rendering_device()
@@ -31,17 +34,58 @@ class Gpu:
 		points = rd.storage_buffer_create(SLOTS * 16)
 		rd.buffer_clear(points, 0, SLOTS * 16)
 
+	func create_mobile(file: RDShaderFile) -> void:
+		create(file)
+		if rd == null or not light.is_valid():
+			return
+		var format: RDTextureFormat = rd.texture_get_format(light)
+		raw = rd.texture_create(format, RDTextureView.new())
+		rd.texture_clear(raw, Color(0, 0, 0, 0), 0, 1, 0, 1)
+		empty = rd.texture_create(format, RDTextureView.new())
+		nearest = rd.sampler_create(RDSamplerState.new())
+
+	## See anime_meter_mobile.glsl for the steps. Without a picture an empty one is bound.
+	func run_mobile(picture: RID, step: int, blend: float, under_sun: float) -> void:
+		if not raw.is_valid():
+			return
+		var push := PackedByteArray()
+		push.resize(16)
+		push.encode_s32(0, step)
+		push.encode_float(4, blend)
+		push.encode_float(8, under_sun)
+		push.encode_float(12, 1.0)
+		var seen := RDUniform.new()
+		seen.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		seen.binding = 0
+		seen.add_id(nearest)
+		seen.add_id(picture if picture.is_valid() else empty)
+		var cached: RID = UniformSetCacheRD.get_cache(shader, 0, [
+			seen,
+			AnimeLightEffect.uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, light),
+			AnimeLightEffect.uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, points),
+			AnimeLightEffect.uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 3, raw),
+		])
+		var list: int = rd.compute_list_begin()
+		rd.compute_list_bind_compute_pipeline(list, pipeline)
+		rd.compute_list_bind_uniform_set(list, cached, 0)
+		rd.compute_list_set_push_constant(list, push, push.size())
+		rd.compute_list_dispatch(list, SLOTS, 1, 1)
+		rd.compute_list_end()
+
 	func set_points(data: PackedByteArray) -> void:
 		if points.is_valid():
 			rd.buffer_update(points, 0, data.size(), data)
 
 	func destroy() -> void:
-		for rid: RID in [shader, light, points]: # the pipeline goes with its shader
+		for rid: RID in [shader, light, points, raw, nearest, empty]: # the pipeline goes with its shader
 			if rid.is_valid():
 				rd.free_rid(rid)
 		shader = RID()
 		light = RID()
 		points = RID()
+		raw = RID()
+		nearest = RID()
+		empty = RID()
 
 var gpu: Gpu = null
 var blend: float = 1.0
@@ -81,9 +125,9 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	for view: int in range(buffers.get_view_count() - 1, -1, -1):
 		push.encode_s32(72, 0 if not _reads else (1 if view == 0 else 2))
 		var cached: RID = UniformSetCacheRD.get_cache(gpu.shader, 0, [
-			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, buffers.get_color_layer(view)),
-			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, gpu.light),
-			_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, gpu.points),
+			uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, buffers.get_color_layer(view)),
+			uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, gpu.light),
+			uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, gpu.points),
 		])
 		var list: int = gpu.rd.compute_list_begin()
 		gpu.rd.compute_list_bind_compute_pipeline(list, gpu.pipeline)
@@ -93,7 +137,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 		gpu.rd.compute_list_end()
 
 
-func _uniform(type: RenderingDevice.UniformType, binding: int, rid: RID) -> RDUniform:
+static func uniform(type: RenderingDevice.UniformType, binding: int, rid: RID) -> RDUniform:
 	var made := RDUniform.new()
 	made.uniform_type = type
 	made.binding = binding

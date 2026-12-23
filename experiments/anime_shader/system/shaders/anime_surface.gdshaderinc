@@ -161,7 +161,11 @@ uniform sampler2D outline_tex : filter_linear_mipmap, hint_default_white;
 #ifdef ANIME_FRINGE
 uniform float fringe_shadow = 0.012;
 #endif
-#if defined(ANIME_THROUGH) || defined(ANIME_FRINGE)
+// Phones pay a lot for reading the depth, so the shadow of the fringe, which is always on, does without it there.
+#if defined(ANIME_FRINGE) && CURRENT_RENDERER != RENDERER_MOBILE
+#define ANIME_FRINGE_REACH
+#endif
+#if defined(ANIME_THROUGH) || defined(ANIME_FRINGE_REACH)
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
 const float THROUGH_REACH = 0.15; // metres of hair and air that eyes show through and the shadow of the fringe falls
 #endif
@@ -328,7 +332,7 @@ void fragment() {
 		discard;
 	}
 #endif
-#ifdef ANIME_FRINGE
+#ifdef ANIME_FRINGE_REACH
 	vec4 skin = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_texture, SCREEN_UV, 0.0).r, 1.0);
 	if (VERTEX.z - skin.z / skin.w > THROUGH_REACH) {
 		discard; // somebody else's face further back

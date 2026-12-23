@@ -8,6 +8,7 @@ extends Node
 ## Characters without a reading use the engine's ambient light directly, which looks the same but is not limited: in the
 ## editor, in the first frame, past 128 of them, and surfaces with a lightmap of their own.
 
+const NEARBY: float = 10.0 # metres outside the view that are still measured on the Mobile renderer
 const NAME: StringName = &"AnimeLightMeter"
 const LIGHT: StringName = &"anime_light"
 const SLOT: StringName = &"anime_meter"
@@ -16,6 +17,9 @@ const CHECKS: int = 32   # known meshes looked at again per frame, in case their
 
 ## How much of the ambient light is left in full sunlight. Low keeps the shadows clear. Shade is not affected.
 var under_sun: float = 0.35
+## On the Mobile renderer a reading is taken every so many frames. Each one also draws the sun's shadow for the area
+## around the characters in view, so fewer are cheaper. The light still changes smoothly in between.
+var mobile_interval: int = 4
 ## Seconds a character takes to follow a change of light.
 var settle: float = 0.12
 
@@ -29,11 +33,14 @@ class Meter:
 	var shapes: Array[GeometryInstance3D] = []
 
 var _gpu: AnimeLightEffect.Gpu = AnimeLightEffect.Gpu.new()
+var _mobile: bool = false
+var _probes: Dictionary[int, AnimeMobileProbe] = {} # by instance id of the view
+var _frame: int = 0
 var _ready_to_give: bool = false
 var _mesh: ArrayMesh = null
 var _material: ShaderMaterial = null
 var _meters: Array[Meter] = []
-var _views: Dictionary[Viewport, Array] = {} # the compositor and the two effects in it
+var _views: Dictionary[int, Array] = {} # by instance id of the view: the compositor and the two effects in it
 var _left: float = 0.0
 var _shapes: PackedInt64Array = []                 # instance ids of every mesh in the tree
 var _known: Dictionary[int, bool] = {}
@@ -69,15 +76,16 @@ func refresh() -> void:
 func _ready() -> void:
 	process_priority = 100 # after whatever moves the characters
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_mobile = RenderingServer.get_current_rendering_method() == "mobile"
 	for node: Node in get_tree().root.find_children("*", "", true, false):
 		_note(node)
 	get_tree().node_added.connect(_note)
-	if RenderingServer.get_current_rendering_method() != "forward_plus":
-		set_process(false) # the other renderers draw the picture in formats that cannot carry a reading
+	if RenderingServer.get_rendering_device() == null:
+		set_process(false) # Compatibility renderer: the engine's ambient light is used
 		return
 	var folder: String = (get_script() as Script).resource_path.get_base_dir() + "/shaders/"
 	_material = ShaderMaterial.new()
-	_material.shader = load(folder + "anime_meter.gdshader") as Shader
+	_material.shader = load(folder + ("anime_meter_mobile.gdshader" if _mobile else "anime_meter.gdshader")) as Shader
 	_material.render_priority = RenderingServer.MATERIAL_RENDER_PRIORITY_MAX
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -86,7 +94,10 @@ func _ready() -> void:
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arrays)
 	_mesh.surface_set_material(0, _material)
 	_meters.resize(AnimeLightEffect.SLOTS)
-	RenderingServer.call_on_render_thread(_gpu.create.bind(load(folder + "anime_meter.glsl") as RDShaderFile))
+	if _mobile:
+		RenderingServer.call_on_render_thread(_gpu.create_mobile.bind(load(folder + "anime_meter_mobile.glsl") as RDShaderFile))
+	else:
+		RenderingServer.call_on_render_thread(_gpu.create.bind(load(folder + "anime_meter.glsl") as RDShaderFile))
 
 
 func _process(delta: float) -> void:
@@ -96,7 +107,8 @@ func _process(delta: float) -> void:
 		if _texture == null:
 			_texture = Texture2DRD.new()
 		_texture.texture_rd_rid = _gpu.light
-		_material.set_shader_parameter(LIGHT, _texture)
+		if not _mobile:
+			_material.set_shader_parameter(LIGHT, _texture)
 		_ready_to_give = true
 	_left -= delta
 	var due: bool = _left <= 0.0
@@ -125,10 +137,35 @@ func _process(delta: float) -> void:
 		points[i * 4 + 2] = at.z
 		points[i * 4 + 3] = 0.0 if not meter.root.is_visible_in_tree() else (2.0 if meter.frames < 3 else 1.0)
 	RenderingServer.call_on_render_thread(_gpu.set_points.bind(points.to_byte_array()))
+	if _mobile:
+		_measure_mobile(points)
+		RenderingServer.call_on_render_thread(_gpu.run_mobile.bind(RID(), 1, 1.0 - exp(-delta / maxf(settle, 0.001)), under_sun))
 	for entry: Array in _views.values():
 		for effect: AnimeLightEffect in entry.slice(1):
 			effect.blend = 1.0 - exp(-delta / maxf(settle, 0.001))
 			effect.under_sun = under_sun
+
+
+func _measure_mobile(points: PackedFloat32Array) -> void:
+	_frame += 1
+	var fresh: bool = _meters.any(func(meter: Meter) -> bool: return meter != null and meter.frames < 6)
+	if not fresh and _frame % maxi(mobile_interval, 1) != 0:
+		return
+	for id: int in _probes:
+		var view: Viewport = instance_from_id(id) as Viewport
+		var camera: Camera3D = view.get_camera_3d() if view != null else null
+		if camera == null:
+			continue
+		var frustum: Array[Plane] = camera.get_frustum()
+		var spots := PackedVector3Array()
+		for i: int in _meters.size():
+			if points[i * 4 + 3] > 0.5 and _meters[i].root.get_world_3d() == view.find_world_3d():
+				var spot := Vector3(points[i * 4], points[i * 4 + 1], points[i * 4 + 2])
+				# Close-ups have the middle of the character out of view, and others are about to walk into it.
+				if frustum.all(func(side: Plane) -> bool: return side.distance_to(spot) < NEARBY):
+					spots.append(spot)
+		if not spots.is_empty():
+			_probes[id].measure(view, spots)
 
 
 func _exit_tree() -> void:
@@ -364,25 +401,36 @@ func _drop(index: int) -> void:
 
 ## The effects belong into the compositor that the view already uses: the camera's, or that of the environment.
 func _find_views() -> void:
-	var wanted: Array[Viewport] = []
+	var wanted: Dictionary[int, Viewport] = {}
 	for meter: Meter in _meters:
-		if meter != null and not wanted.has(meter.root.get_viewport()):
-			wanted.append(meter.root.get_viewport())
-	for view: Viewport in _views.keys():
-		if not is_instance_valid(view) or not wanted.has(view):
-			_detach(_views[view])
-			_views.erase(view)
-	for view: Viewport in wanted:
+		if meter != null and is_instance_valid(meter.root) and meter.root.is_inside_tree():
+			wanted[meter.root.get_viewport().get_instance_id()] = meter.root.get_viewport()
+	if _mobile:
+		for id: int in _probes.keys():
+			if not wanted.has(id):
+				_probes[id].queue_free()
+				_probes.erase(id)
+		for id: int in wanted:
+			if not _probes.has(id):
+				_probes[id] = AnimeMobileProbe.new(_gpu)
+				add_child(_probes[id])
+		return
+	for id: int in _views.keys():
+		if not wanted.has(id):
+			_detach(_views[id])
+			_views.erase(id)
+	for id: int in wanted:
+		var view: Viewport = wanted[id]
 		var camera: Camera3D = view.get_camera_3d()
 		if camera == null:
 			continue
 		var compositor: Compositor = camera.compositor
 		if compositor == null:
 			var owner_of: WorldEnvironment = null
-			for id: int in _worlds.keys():
-				var node: WorldEnvironment = instance_from_id(id) as WorldEnvironment
+			for world: int in _worlds.keys():
+				var node: WorldEnvironment = instance_from_id(world) as WorldEnvironment
 				if node == null:
-					_worlds.erase(id)
+					_worlds.erase(world)
 				elif node.is_inside_tree() and node.get_viewport() == view:
 					owner_of = node
 			if owner_of != null and owner_of.compositor == null:
@@ -390,12 +438,12 @@ func _find_views() -> void:
 			if owner_of == null:
 				camera.compositor = Compositor.new()
 			compositor = owner_of.compositor if owner_of != null else camera.compositor
-		var entry: Array = _views.get(view, [])
+		var entry: Array = _views.get(id, [])
 		if not entry.is_empty() and entry[0] == compositor and compositor.compositor_effects.has(entry[1]) and compositor.compositor_effects.has(entry[2]):
 			continue
 		_detach(entry)
 		entry = [compositor, AnimeLightEffect.new(_gpu, false), AnimeLightEffect.new(_gpu, true)]
-		_views[view] = entry
+		_views[id] = entry
 		# The reading comes first after the transparent pass, before other effects use the picture.
 		var effects: Array[CompositorEffect] = [entry[1], entry[2]]
 		effects.append_array(compositor.compositor_effects)

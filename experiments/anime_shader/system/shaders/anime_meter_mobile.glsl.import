@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cdirghe85ihbq"
+path="res://.godot/imported/anime_meter_mobile.glsl-cb815f26f5238be51b7ab2ffb7c53c49.res"
+
+[deps]
+
+source_file="res://experiments/anime_shader/system/shaders/anime_meter_mobile.glsl"
+dest_files=["res://.godot/imported/anime_meter_mobile.glsl-cb815f26f5238be51b7ab2ffb7c53c49.res"]
+
+[params]
+

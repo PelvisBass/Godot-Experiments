@@ -227,12 +227,29 @@ Put a folder with `<name>.glb`, `textures/` and `setup.json` into `demo/assets/`
 ignores. The demo picks up the first two characters it finds; `B` switches between them. See
 `demo/assets/shino/setup.json` for the format: materials, pose, springs and blinking.
 
+## The Mobile renderer
+
+Nothing to set up: the look matches Forward+, with the same skin and shadow colours in the test scene. Differences:
+
+- Ambient light cannot be measured inside the picture, because Mobile's picture has no room for it. `AnimeMobileProbe` draws
+  a picture of 80 × 32 pixels instead, one per view, with a camera around the characters in or near the view. Its
+  readings are taken every fourth frame and the light moves smoothly in between. `AnimeLightMeter.mobile_interval`
+  changes that.
+- One reading took 0.42 ms of GPU time at noon and 0.49 ms on the rainy night in the demo, and 0.21 to 0.29 ms on the CPU
+  (RTX 5070, medians of 250 frames). Most frames do without.
+- The shadow of the fringe does not look at the depth, which is expensive on phones. Hair can therefore shade the face of
+  somebody standing behind it.
+- VoxelGI, SDFGI, screen-space effects and the volumetric clouds of the demo do not exist there. Use reflection probes or
+  lightmaps for bounced light.
+- For weak phones: turn `eyes_through_hair` and outlines off on distant characters first. Both draw the surface again.
+
 ## Limits
 
 - Ambient light is measured at one point per character. Someone standing half in a doorway is lit evenly, not half dark.
-- The shader is made for Forward+. It also runs on Mobile and Compatibility without errors, but ambient light has no limit
-  there, so bright scenes come out brighter: lower `light_limit`. Eyes did not show through hair on Compatibility.
-- The measuring needs the Forward+ renderer. Up to 128 characters and things in the scene get a reading. The rest use the
+- Compatibility only runs without errors. Ambient light has no limit there, so bright scenes come out brighter: lower
+  `light_limit`. Eyes did not show through hair.
+- The Mobile renderer was only tested on a desktop graphics card, never on a phone. See "The Mobile renderer".
+- Up to 128 characters and things in the scene get a reading. The rest use the
   engine's ambient light directly, as do lightmapped meshes and the editor's viewport. It looks alike but has no limit.
 - A character that the camera does not draw keeps its last reading until it is seen again.
 - Characters right behind each other on screen take turns, so a dense crowd follows changes of light more slowly.
