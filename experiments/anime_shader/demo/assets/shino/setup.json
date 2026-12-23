@@ -8,17 +8,6 @@
   0.07,
   0.01
  ],
- "face_materials": [
-  "F00_000_00_FaceMouth_00_FACE",
-  "F00_000_00_EyeWhite_00_EYE",
-  "F00_000_00_FaceEyeline_00_FACE",
-  "F00_000_00_FaceEyelash_00_FACE",
-  "F00_000_00_FaceBrow_00_FACE",
-  "F00_000_00_EyeIris_00_EYE",
-  "F00_000_00_EyeHighlight_00_EYE",
-  "F00_000_00_Face_00_SKIN",
-  "F00_000_00_EyeExtra_01_EYE"
- ],
  "poses": {
   "umbrella": {
    "steps": [

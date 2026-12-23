@@ -98,9 +98,9 @@ func _exit_tree() -> void:
 			RenderingServer.directional_soft_shadow_filter_set_quality(quality as RenderingServer.ShadowQuality)
 		else:
 			RenderingServer.positional_soft_shadow_filter_set_quality(quality as RenderingServer.ShadowQuality)
-	var ambient: Node = get_tree().root.get_node_or_null(NodePath(AnimeAmbient.NAME))
-	if ambient != null:
-		ambient.queue_free()
+	var meter: Node = get_tree().root.get_node_or_null(NodePath(AnimeLightMeter.NAME))
+	if meter != null:
+		meter.queue_free()
 
 
 func _load_characters() -> void:
@@ -290,10 +290,6 @@ func _apply(state: Dictionary) -> void:
 	fx.sky_light = horizon * 0.5
 	stop.set_lamps(state["lamps"])
 	stop.set_headlights(float(state["lamps"]) > 0.3)
-	AnimeAmbient.get_or_create.call_deferred(get_tree())
-	var ambient: AnimeAmbient = get_tree().root.get_node_or_null(NodePath(AnimeAmbient.NAME)) as AnimeAmbient
-	if ambient != null:
-		ambient.refresh()
 
 
 func _move(delta: float) -> void:

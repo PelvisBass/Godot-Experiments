@@ -50,9 +50,6 @@ func _build() -> void:
 	face.bone_name = _setup["head"]
 	var middle: Array = _setup.get("head_middle", [0.0, 0.08, 0.0])
 	face.offset = Vector3(middle[0], middle[1], middle[2])
-	for id: String in _setup.get("face_materials", []):
-		if materials.has(id):
-			face.materials.append(materials[id])
 
 
 func has_pose(id: String) -> bool:

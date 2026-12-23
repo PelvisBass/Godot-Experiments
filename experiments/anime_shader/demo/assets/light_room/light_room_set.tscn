@@ -1,0 +1,166 @@
+[gd_scene format=3 uid="uid://c0jm23p0jiu1c"]
+
+[ext_resource type="LightmapGIData" uid="uid://dd5hprr7m3662" path="res://experiments/anime_shader/demo/assets/light_room/light_room_set.lmbake" id="1_bty6x"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ec3mw"]
+albedo_color = Color(0.5, 0.36, 0.25, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_bty6x"]
+lightmap_size_hint = Vector2i(89, 67)
+material = SubResource("StandardMaterial3D_ec3mw")
+add_uv2 = true
+size = Vector3(12, 0.2, 5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_is0qr"]
+albedo_color = Color(0.82, 0.8, 0.76, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_wo0yv"]
+lightmap_size_hint = Vector2i(89, 67)
+material = SubResource("StandardMaterial3D_is0qr")
+add_uv2 = true
+size = Vector3(12, 0.2, 5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y8xfw"]
+albedo_color = Color(0.82, 0.8, 0.76, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_rxlaq"]
+lightmap_size_hint = Vector2i(65, 96)
+material = SubResource("StandardMaterial3D_y8xfw")
+add_uv2 = true
+size = Vector3(12, 3, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5viep"]
+albedo_color = Color(0.85, 0.16, 0.1, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_xoqjb"]
+lightmap_size_hint = Vector2i(32, 67)
+material = SubResource("StandardMaterial3D_5viep")
+add_uv2 = true
+size = Vector3(0.2, 3.4, 5.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fng0b"]
+albedo_color = Color(0.1, 0.28, 0.85, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_gfpyb"]
+lightmap_size_hint = Vector2i(32, 67)
+material = SubResource("StandardMaterial3D_fng0b")
+add_uv2 = true
+size = Vector3(0.2, 3.4, 5.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pgs2e"]
+albedo_color = Color(0.82, 0.8, 0.76, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_k67my"]
+lightmap_size_hint = Vector2i(12, 43)
+material = SubResource("StandardMaterial3D_pgs2e")
+add_uv2 = true
+size = Vector3(0.2, 3, 1.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vilw2"]
+albedo_color = Color(0.82, 0.8, 0.76, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_ejcvm"]
+lightmap_size_hint = Vector2i(22, 29)
+material = SubResource("StandardMaterial3D_vilw2")
+add_uv2 = true
+size = Vector3(0.2, 0.6, 3.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vmokf"]
+albedo_color = Color(0.82, 0.8, 0.76, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_dwnfb"]
+lightmap_size_hint = Vector2i(12, 43)
+material = SubResource("StandardMaterial3D_vmokf")
+add_uv2 = true
+size = Vector3(0.2, 3, 1.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bpu6y"]
+albedo_color = Color(0.82, 0.8, 0.76, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_csp13"]
+lightmap_size_hint = Vector2i(22, 29)
+material = SubResource("StandardMaterial3D_bpu6y")
+add_uv2 = true
+size = Vector3(0.2, 0.6, 3.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_oantg"]
+albedo_color = Color(0.35, 0.24, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_6185u"]
+lightmap_size_hint = Vector2i(16, 20)
+material = SubResource("StandardMaterial3D_oantg")
+add_uv2 = true
+size = Vector3(1.8, 0.5, 0.6)
+
+[node name="LightRoomSet" type="Node3D" unique_id=239716613]
+
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=664277133]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+mesh = SubResource("BoxMesh_bty6x")
+
+[node name="Ceiling" type="MeshInstance3D" parent="." unique_id=200249728]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0)
+mesh = SubResource("BoxMesh_wo0yv")
+
+[node name="Back" type="MeshInstance3D" parent="." unique_id=1038782417]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -2.6)
+mesh = SubResource("BoxMesh_rxlaq")
+
+[node name="Left" type="MeshInstance3D" parent="." unique_id=297497516]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.1, 1.5, 0)
+mesh = SubResource("BoxMesh_xoqjb")
+
+[node name="Right" type="MeshInstance3D" parent="." unique_id=2057520211]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.1, 1.5, 0)
+mesh = SubResource("BoxMesh_gfpyb")
+
+[node name="Stub-2" type="MeshInstance3D" parent="." unique_id=73117266]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.5, -1.75)
+mesh = SubResource("BoxMesh_k67my")
+
+[node name="Lintel-2" type="MeshInstance3D" parent="." unique_id=1317882117]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2.7, 0.75)
+mesh = SubResource("BoxMesh_ejcvm")
+
+[node name="Stub2" type="MeshInstance3D" parent="." unique_id=474131708]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.5, -1.75)
+mesh = SubResource("BoxMesh_dwnfb")
+
+[node name="Lintel2" type="MeshInstance3D" parent="." unique_id=1219919640]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.7, 0.75)
+mesh = SubResource("BoxMesh_csp13")
+
+[node name="Bench" type="MeshInstance3D" parent="." unique_id=702346684]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -1.9)
+mesh = SubResource("BoxMesh_6185u")
+
+[node name="WarmLamp" type="OmniLight3D" parent="." unique_id=795411655]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 2.4, -1.4)
+light_color = Color(1, 0.78, 0.52, 1)
+light_energy = 3.2
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 7.0
+
+[node name="ColdLamp" type="OmniLight3D" parent="." unique_id=1375848641]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 2.4, -1.4)
+light_color = Color(0.5, 0.7, 1, 1)
+light_energy = 2.2
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 7.0
+
+[node name="LightmapGI" type="LightmapGI" parent="." unique_id=723297902]
+interior = true
+generate_probes_subdiv = 3
+light_data = ExtResource("1_bty6x")

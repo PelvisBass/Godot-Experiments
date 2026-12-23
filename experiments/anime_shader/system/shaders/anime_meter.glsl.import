@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ll0tle7hsyis"
+path="res://.godot/imported/anime_meter.glsl-18637071ec687162bdf291a93da1abab.res"
+
+[deps]
+
+source_file="res://experiments/anime_shader/system/shaders/anime_meter.glsl"
+dest_files=["res://.godot/imported/anime_meter.glsl-18637071ec687162bdf291a93da1abab.res"]
+
+[params]
+

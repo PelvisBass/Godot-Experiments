@@ -4,10 +4,11 @@
 // The surface has a lit colour and two shadow colours. Every light picks between them with its own angle and cast
 // shadow. The results are joined with a screen blend, 1 - (1 - a)(1 - b), so the order of the lights does not matter
 // and their sum never passes light_limit. Colours therefore stay as painted instead of burning out.
-// Ambient light joins the same blend: its share is written to EMISSION, and ALBEDO keeps what is left for the lights.
+// Ambient light joins the same blend: AnimeLightMeter measures it, its share is written to EMISSION, and ALBEDO keeps
+// what is left for the lights.
 
-global uniform vec4 anime_ambient_top;    // written by AnimeAmbient, w is 0 while the ambient light is not known
-global uniform vec4 anime_ambient_bottom;
+uniform sampler2D anime_light : filter_nearest, repeat_disable, hint_default_transparent; // set by AnimeLightMeter, see anime_meter.glsl for what is in it
+instance uniform int anime_meter = -1; // the row in it, given out by AnimeLightMeter
 
 group_uniforms base;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
@@ -16,6 +17,10 @@ uniform sampler2D alpha_tex : filter_linear_mipmap_anisotropic, hint_default_whi
 uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.5;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.0;
+uniform vec2 uv_scale = vec2(1.0);
+uniform vec2 uv_offset = vec2(0.0);
+/** Multiplies the colour with the one painted on the mesh. */
+uniform bool vertex_colors = false;
 
 group_uniforms shadow;
 /** Colour the first shadow multiplies the surface with. */
@@ -24,8 +29,10 @@ uniform vec3 shade_color : source_color = vec3(0.80, 0.72, 0.82);
 uniform float shade_border : hint_range(0.0, 1.0) = 0.5;
 /** 0 is a hard cel edge, 1 is soft like a painting. */
 uniform float shade_blur : hint_range(0.0, 1.0) = 0.06;
-uniform float shade_normals : hint_range(0.0, 1.0) = 1.0; // how much of the normal map the edge follows
-uniform float shade_receive : hint_range(0.0, 1.0) = 1.0; // how much shadows cast by other things count
+/** How much of the normal map the edge follows. */
+uniform float shade_normals : hint_range(0.0, 1.0) = 1.0;
+/** How much shadows cast by other things count. */
+uniform float shade_receive : hint_range(0.0, 1.0) = 1.0;
 /** The second shadow lies inside the first and multiplies on top of it. */
 uniform vec3 deep_color : source_color = vec3(0.80, 0.76, 0.92);
 uniform float deep_strength : hint_range(0.0, 1.0) = 1.0;
@@ -55,6 +62,8 @@ uniform float lamp_wrap : hint_range(0.0, 1.0) = 0.15;
 uniform float ambient_strength : hint_range(0.0, 2.0) = 1.0;
 /** 1 lights the whole surface with the same ambient light, 0 lets it model the shape. */
 uniform float ambient_flatness : hint_range(0.0, 1.0) = 1.0;
+/** Lets ambient light that comes from one side draw the cel shadow, as baked lamps and windows do. */
+uniform float ambient_shade : hint_range(0.0, 1.0) = 1.0;
 
 group_uniforms rim;
 /** Light that catches the edge of the shape when it comes from behind or the side. */
@@ -74,15 +83,24 @@ uniform sampler2D shine_tex : filter_linear_mipmap_anisotropic, hint_default_bla
 group_uniforms face;
 /** Lights a face as if it were a smooth ball, so that nose and cheeks throw no ragged shadows. Needs AnimeFace. */
 uniform float face_round : hint_range(0.0, 1.0) = 0.0;
-uniform vec3 face_center; // world space, written by AnimeFace
-uniform vec3 face_up = vec3(0.0, 1.0, 0.0);
+instance uniform vec3 face_center = vec3(0.0); // world space, written by AnimeFace
+instance uniform vec3 face_up = vec3(0.0, 1.0, 0.0);
+
+group_uniforms glow;
+/** Light of the surface's own, on top of the brightness limit. For screens, lamps, eyes in the dark. */
+uniform vec3 glow_color : source_color = vec3(0.0);
+uniform float glow_strength : hint_range(0.0, 16.0) = 1.0;
+uniform sampler2D glow_tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
+group_uniforms;
 
 #ifdef ANIME_OUTLINE
 group_uniforms outline;
-uniform vec3 outline_color : source_color = vec3(0.45, 0.38, 0.42); // multiplies the surface colour
+/** Multiplies the surface colour. */
+uniform vec3 outline_color : source_color = vec3(0.45, 0.38, 0.42);
 uniform float outline_width = 0.0015;     // metres
 uniform float outline_max_pixels = 2.5;   // keeps lines fine in a close-up, as if drawn with one pen
-uniform sampler2D outline_tex : filter_linear_mipmap, hint_default_white; // red scales the width
+/** Red scales the width. */
+uniform sampler2D outline_tex : filter_linear_mipmap, hint_default_white;
 #endif
 
 varying float v_rim_mask;
@@ -95,6 +113,7 @@ float band(float value, float border, float blur) {
 }
 
 void vertex() {
+	UV = UV * uv_scale + uv_offset;
 #ifdef ANIME_OUTLINE
 	// An orthographic view has the same scale at every distance. The matrix may be upside down, hence abs().
 	float away = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z, 0.001);
@@ -113,8 +132,42 @@ vec3 fit(vec3 color) {
 	return color / max(1.0, max(color.r, max(color.g, color.b)));
 }
 
+// Ambient light arriving at a surface that faces `world`.
+vec3 ambient_from(vec3 world) {
+	vec3 share = world * world;
+	return texelFetch(anime_light, ivec2(world.x > 0.0 ? 1 : 2, anime_meter), 0).rgb * share.x
+			+ texelFetch(anime_light, ivec2(world.y > 0.0 ? 3 : 4, anime_meter), 0).rgb * share.y
+			+ texelFetch(anime_light, ivec2(world.z > 0.0 ? 5 : 6, anime_meter), 0).rgb * share.z;
+}
+
+#ifndef ANIME_OUTLINE
+// The colour the cel shadow gives to light from one direction, and in alpha how lit the spot is. `plain` and `bumped`
+// say how much the surface faces the light, without and with the normal map. `cast` is 0 in a cast shadow.
+vec4 cel_shade(float plain, float bumped, float cast) {
+	float facing = (mix(plain, bumped, shade_normals) * 0.5 + 0.5) * v_occlusion.r;
+	float facing_deep = (mix(plain, bumped, deep_normals) * 0.5 + 0.5) * v_occlusion.g;
+
+	// Each step is worked out in full light and in full cast shadow, then blended by the shadow map. Putting the
+	// shadow map through the hard step instead would cut its soft edge into stairs.
+	vec3 open = vec3(band(facing, shade_border, shade_blur), band(facing, shade_border - edge_width, shade_blur),
+			band(facing_deep, deep_border, deep_blur));
+	float kept = 1.0 - shade_receive;
+	vec3 covered = vec3(band(facing * kept, shade_border, shade_blur), band(facing * kept, shade_border - edge_width, shade_blur),
+			band(facing_deep * (1.0 - deep_receive), deep_border, deep_blur));
+	vec3 steps = mix(covered, open, cast);
+
+	vec3 shade = shade_color * mix(vec3(1.0), deep_color, deep_strength * (1.0 - steps.z));
+	vec3 tint = mix(shade, vec3(1.0), steps.x);
+	tint = mix(tint, tint * edge_color, clamp(steps.y - steps.x, 0.0, 1.0));
+	return vec4(tint, steps.x);
+}
+#endif
+
 void fragment() {
 	vec4 base = texture(albedo_tex, UV) * albedo;
+	if (vertex_colors) {
+		base *= COLOR;
+	}
 	ALBEDO = base.rgb;
 #if defined(ANIME_CUTOUT) || defined(ANIME_BLEND)
 	ALPHA = base.a * texture(alpha_tex, UV).r;
@@ -150,12 +203,29 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	METALLIC = 0.0;
-	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
-	vec3 ambient = mix(anime_ambient_bottom.rgb, anime_ambient_top.rgb, mix(up, 0.6, ambient_flatness));
+	vec3 ambient = vec3(0.0);
+	bool known = anime_meter >= 0 && texelFetch(anime_light, ivec2(1, max(anime_meter, 0)), 0).w > 0.5;
+	if (known) {
+		vec3 world = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		vec3 average = texelFetch(anime_light, ivec2(7, anime_meter), 0).rgb;
+		ambient = mix(ambient_from(world), average, ambient_flatness);
+#ifndef ANIME_OUTLINE
+		vec4 source = texelFetch(anime_light, ivec2(8, anime_meter), 0);
+		float one_sided = smoothstep(0.55, 1.1, source.w) * ambient_shade;
+		if (one_sided > 0.0) {
+			float facing = dot(world, source.xyz);
+			vec4 cel = cel_shade(facing, facing, 1.0);
+			ambient = mix(ambient, mix(average, ambient_from(source.xyz), cel.a) * cel.rgb, one_sided);
+		}
+#endif
+	}
 	ambient = max(fit(grey_down(ambient) * ambient_strength / light_limit), vec3(light_minimum));
 	ALBEDO = base.rgb * (1.0 - ambient);
 	EMISSION = base.rgb * ambient * light_limit;
-	AO = anime_ambient_top.w > 0.5 ? 0.0 : ambient_strength; // the engine's own ambient light
+#ifndef ANIME_OUTLINE
+	EMISSION += glow_color * glow_strength * texture(glow_tex, UV).rgb;
+#endif
+	AO = known ? 0.0 : ambient_strength; // without a reading the engine adds its own, which cannot be limited
 }
 
 void light() {
@@ -171,24 +241,10 @@ void light() {
 #else
 	float plain = dot(v_normal, LIGHT);
 	float bumped = dot(NORMAL, LIGHT);
-	float facing = (mix(plain, bumped, shade_normals) * 0.5 + 0.5) * v_occlusion.r;
-	float facing_deep = (mix(plain, bumped, deep_normals) * 0.5 + 0.5) * v_occlusion.g;
+	vec4 cel = cel_shade(plain, bumped, cast);
+	float away = mix(LIGHT_IS_DIRECTIONAL ? sun_wrap : lamp_wrap, 1.0, cel.a);
 
-	// Each step is worked out in full light and in full cast shadow, then blended by the shadow map. Putting the
-	// shadow map through the hard step instead would cut its soft edge into stairs.
-	vec3 open = vec3(band(facing, shade_border, shade_blur), band(facing, shade_border - edge_width, shade_blur),
-			band(facing_deep, deep_border, deep_blur));
-	float kept = 1.0 - shade_receive;
-	vec3 covered = vec3(band(facing * kept, shade_border, shade_blur), band(facing * kept, shade_border - edge_width, shade_blur),
-			band(facing_deep * (1.0 - deep_receive), deep_border, deep_blur));
-	vec3 steps = mix(covered, open, cast);
-
-	vec3 shade = shade_color * mix(vec3(1.0), deep_color, deep_strength * (1.0 - steps.z));
-	vec3 tint = mix(shade, vec3(1.0), steps.x);
-	tint = mix(tint, tint * edge_color, clamp(steps.y - steps.x, 0.0, 1.0));
-	float away = mix(LIGHT_IS_DIRECTIONAL ? sun_wrap : lamp_wrap, 1.0, steps.x);
-
-	vec3 add = fit(color * reach * away / light_limit) * tint;
+	vec3 add = fit(color * reach * away / light_limit) * cel.rgb;
 	vec3 sum = DIFFUSE_LIGHT / light_limit;
 	DIFFUSE_LIGHT = (sum + add - sum * add) * light_limit;
 
