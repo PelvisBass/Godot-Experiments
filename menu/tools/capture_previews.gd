@@ -30,6 +30,7 @@ const SHOTS: Dictionary[String, Array] = {
 	"clouds": ["volumetric_clouds/demo/volumetric_clouds_demo", 8.0, 900.0],
 	"glass": ["shader_experiments/glass/demo/glass_demo", 14.0, 1.0],
 	"retroreflection": ["shader_experiments/retroreflection/demo/retroreflection_demo", 5.0, 5.0],
+	"anime": ["anime_shader/demo/anime_demo", 5.0, 3.0],
 	"active_ragdoll": ["active_ragdoll/demo/street_reactions_demo", 3.0, 4.0],
 }
 
@@ -124,6 +125,11 @@ func _pose(id: String, scene: Node) -> void:
 			scene.set("_cam_target", Vector3(-0.12, 0.13, -0.08))
 			scene.set("_cam_dist", 0.95)
 			scene.call("_update_camera_transform")
+		"anime":
+			scene.call("show_only", 0) # nobody private in the menu's picture
+			scene.call("set_mood", 3, true)
+			(scene.get("camera") as Camera3D).fov = 36.0
+			scene.call("look", Vector3(-1.95, 1.3, 2.75), Vector3(-1.12, 1.45, 0.0))
 		"weather_fx":
 			scene.call("set_weather", WeatherState.Preset.STORM, 1.0)
 		"forest":

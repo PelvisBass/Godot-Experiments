@@ -10,6 +10,7 @@ come from other people and keep their own licences.
 | `woodland_oak_island_tree_02_diff_1k.jpg` (also embedded in `woodland_oak.glb`) | [Island Tree 02](https://polyhaven.com/a/island_tree_02), Poly Haven (Rob Tuytel, Rico Cilliers) | CC0 |
 | `coastal_pine_fir_sapling_medium_branches_diff_1k.jpg` (also embedded in `coastal_pine.glb`) | [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium), Poly Haven (Rob Tuytel, Rico Cilliers) | CC0 |
 | `experiments/active_ragdoll/demo/assets/universal_mannequin.glb` (character and animations) | [Universal Animation Library](https://store.godotengine.org/asset/quaternius/universal-animation-library), Standard version, by Quaternius | CC0 |
+| `experiments/anime_shader/demo/assets/shino/` (model and textures; also shown in pictures) | Sendagaya Shino (千駄ヶ谷 篠) by the VRoid Project, from [VRoid Studio CC0 models](https://opengameart.org/content/vroid-studio-cc0-models) | CC0 |
 | `menu/fonts/AdwaitaSans-Regular.ttf` | [Adwaita Sans](https://gitlab.gnome.org/GNOME/adwaita-fonts), based on Inter | [SIL OFL 1.1](menu/fonts/LICENSE.txt) |
 | `addons/godot_ai/` | Godot AI editor plugin, a development tool that no experiment needs | [MIT](addons/godot_ai/LICENSE) |
 

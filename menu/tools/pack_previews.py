@@ -12,10 +12,10 @@ from PIL import Image, ImageFilter, ImageOps
 
 OUT = Path(__file__).resolve().parent.parent / "previews"
 # How far right the middle of the card picture sits, as a share of the spare width.
-CARD_FOCUS = {"strand_hair": 0.95, "retroreflection": 0.8, "active_ragdoll": 0.75, "bottle_liquid": 0.75, "coastal_cove": 0.6}
+CARD_FOCUS = {"strand_hair": 0.95, "retroreflection": 0.8, "active_ragdoll": 0.75, "bottle_liquid": 0.75, "coastal_cove": 0.6, "anime": 0.85}
 
 # Rain and clouds are not in the depth map. A soft one bends them gently instead of breaking them at every roof edge.
-DEPTH_BLUR = {"weather_fx": 45, "glass": 45, "clouds": 30}
+DEPTH_BLUR = {"weather_fx": 45, "glass": 45, "clouds": 30, "anime": 20}
 
 
 def pack(source: Path) -> None:

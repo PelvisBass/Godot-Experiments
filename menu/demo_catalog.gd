@@ -50,6 +50,12 @@ const DEMOS: Array[Dictionary] = [
 		"keys": [["← →", "Hairstyle"], ["G", "Hand"], ["C", "Crowd"], ["F", "Fan"]],
 	},
 	{
+		"id": "anime", "name": "Anime characters", "kind": "Characters",
+		"scene": "anime_shader/demo/anime_demo.tscn",
+		"text": "Drawn light, real weather. She waits at a country bus stop through a summer day and a rainy night.",
+		"keys": [["1 – 7", "Views"], ["N", "Time of day"], ["C", "Ordinary material"], ["V", "Send a car"]],
+	},
+	{
 		"id": "active_ragdoll", "name": "Active ragdoll", "kind": "Characters",
 		"scene": "active_ragdoll/demo/street_reactions_demo.tscn",
 		"text": "People who stay on their feet with their own muscles. Shove them, trip them, throw a crate at them, and watch them try.",

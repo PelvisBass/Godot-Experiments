@@ -1,0 +1,201 @@
+// Cel shading that stays readable under any lights. AnimeMaterial writes the few lines above this include:
+// render modes and the defines ANIME_CUTOUT, ANIME_BLEND or ANIME_OUTLINE.
+//
+// The surface has a lit colour and two shadow colours. Every light picks between them with its own angle and cast
+// shadow. The results are joined with a screen blend, 1 - (1 - a)(1 - b), so the order of the lights does not matter
+// and their sum never passes light_limit. Colours therefore stay as painted instead of burning out.
+// Ambient light joins the same blend: its share is written to EMISSION, and ALBEDO keeps what is left for the lights.
+
+global uniform vec4 anime_ambient_top;    // written by AnimeAmbient, w is 0 while the ambient light is not known
+global uniform vec4 anime_ambient_bottom;
+
+group_uniforms base;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D alpha_tex : filter_linear_mipmap_anisotropic, hint_default_white;
+uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.5;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
+uniform float normal_strength : hint_range(0.0, 2.0) = 1.0;
+
+group_uniforms shadow;
+/** Colour the first shadow multiplies the surface with. */
+uniform vec3 shade_color : source_color = vec3(0.80, 0.72, 0.82);
+/** How far around the shape the light reaches. 0.5 is the point where it just grazes the surface. */
+uniform float shade_border : hint_range(0.0, 1.0) = 0.5;
+/** 0 is a hard cel edge, 1 is soft like a painting. */
+uniform float shade_blur : hint_range(0.0, 1.0) = 0.06;
+uniform float shade_normals : hint_range(0.0, 1.0) = 1.0; // how much of the normal map the edge follows
+uniform float shade_receive : hint_range(0.0, 1.0) = 1.0; // how much shadows cast by other things count
+/** The second shadow lies inside the first and multiplies on top of it. */
+uniform vec3 deep_color : source_color = vec3(0.80, 0.76, 0.92);
+uniform float deep_strength : hint_range(0.0, 1.0) = 1.0;
+uniform float deep_border : hint_range(0.0, 1.0) = 0.25;
+uniform float deep_blur : hint_range(0.0, 1.0) = 0.10;
+uniform float deep_normals : hint_range(0.0, 1.0) = 1.0;
+uniform float deep_receive : hint_range(0.0, 1.0) = 0.5;
+/** Tints a narrow band along the edge of the first shadow, like light bleeding through skin. */
+uniform vec3 edge_color : source_color = vec3(1.0, 0.72, 0.72);
+uniform float edge_width : hint_range(0.0, 0.5) = 0.06;
+/** Dark parts fall into shadow earlier. */
+uniform sampler2D occlusion_tex : filter_linear_mipmap_anisotropic, hint_default_white;
+uniform float occlusion_strength : hint_range(0.0, 1.0) = 1.0;
+
+group_uniforms light;
+/** The brightest the surface can get, whatever shines on it. 1 is the painted colour. */
+uniform float light_limit : hint_range(0.1, 4.0) = 1.0;
+/** Light that is always there, so that nothing turns black. */
+uniform float light_minimum : hint_range(0.0, 1.0) = 0.05;
+/** Takes the colour out of the light. 1 keeps the painted hues under coloured lamps. */
+uniform float light_greyness : hint_range(0.0, 1.0) = 0.3;
+/** How bright the side away from the sun stays, on top of the shadow colour. */
+uniform float sun_wrap : hint_range(0.0, 1.0) = 0.85;
+/** The same for lamps. */
+uniform float lamp_wrap : hint_range(0.0, 1.0) = 0.15;
+/** How much of the scene's ambient light the surface takes. */
+uniform float ambient_strength : hint_range(0.0, 2.0) = 1.0;
+/** 1 lights the whole surface with the same ambient light, 0 lets it model the shape. */
+uniform float ambient_flatness : hint_range(0.0, 1.0) = 1.0;
+
+group_uniforms rim;
+/** Light that catches the edge of the shape when it comes from behind or the side. */
+uniform vec3 rim_color : source_color = vec3(1.0, 0.95, 0.88);
+uniform float rim_strength : hint_range(0.0, 2.0) = 0.0;
+uniform float rim_width : hint_range(0.0, 1.0) = 0.30;
+uniform float rim_blur : hint_range(0.0, 1.0) = 0.12;
+uniform sampler2D rim_tex : filter_linear_mipmap_anisotropic, hint_default_white;
+
+group_uniforms shine;
+/** A painted highlight, for hair: white where it shines. It is lit like the surface and slides a little with the view. */
+uniform vec3 shine_color : source_color = vec3(1.0);
+uniform float shine_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float shine_slide : hint_range(0.0, 0.2) = 0.04;
+uniform sampler2D shine_tex : filter_linear_mipmap_anisotropic, hint_default_black;
+
+group_uniforms face;
+/** Lights a face as if it were a smooth ball, so that nose and cheeks throw no ragged shadows. Needs AnimeFace. */
+uniform float face_round : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 face_center; // world space, written by AnimeFace
+uniform vec3 face_up = vec3(0.0, 1.0, 0.0);
+
+#ifdef ANIME_OUTLINE
+group_uniforms outline;
+uniform vec3 outline_color : source_color = vec3(0.45, 0.38, 0.42); // multiplies the surface colour
+uniform float outline_width = 0.0015;     // metres
+uniform float outline_max_pixels = 2.5;   // keeps lines fine in a close-up, as if drawn with one pen
+uniform sampler2D outline_tex : filter_linear_mipmap, hint_default_white; // red scales the width
+#endif
+
+varying float v_rim_mask;
+varying vec3 v_normal;    // without the normal map, view space
+varying vec3 v_occlusion;
+
+float band(float value, float border, float blur) {
+	float width = max(blur, 0.012);
+	return clamp((value - border) / width + 0.5, 0.0, 1.0);
+}
+
+void vertex() {
+#ifdef ANIME_OUTLINE
+	// An orthographic view has the same scale at every distance. The matrix may be upside down, hence abs().
+	float away = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z, 0.001);
+	float pixel = 2.0 * away / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	float width = min(outline_width, outline_max_pixels * pixel) * textureLod(outline_tex, UV, 0.0).r;
+	VERTEX += normalize(NORMAL) * (IN_SHADOW_PASS ? 0.0 : width);
+#endif
+}
+
+vec3 grey_down(vec3 color) {
+	return mix(color, vec3(dot(color, vec3(0.299, 0.587, 0.114))), light_greyness);
+}
+
+// Dims a colour that is too bright without shifting its hue.
+vec3 fit(vec3 color) {
+	return color / max(1.0, max(color.r, max(color.g, color.b)));
+}
+
+void fragment() {
+	vec4 base = texture(albedo_tex, UV) * albedo;
+	ALBEDO = base.rgb;
+#if defined(ANIME_CUTOUT) || defined(ANIME_BLEND)
+	ALPHA = base.a * texture(alpha_tex, UV).r;
+#endif
+#ifdef ANIME_CUTOUT
+	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
+#endif
+#ifdef ANIME_OUTLINE
+	if (textureLod(outline_tex, UV, 0.0).r < 0.02) {
+		discard;
+	}
+	base.rgb *= outline_color;
+#else
+	if (face_round > 0.0) {
+		vec3 up = normalize((VIEW_MATRIX * vec4(face_up, 0.0)).xyz);
+		vec3 ball = VERTEX - (VIEW_MATRIX * vec4(face_center, 1.0)).xyz;
+		ball -= up * dot(ball, up) * 0.65; // mostly left and right: the edge of the shadow runs down the face
+		NORMAL = normalize(mix(NORMAL, normalize(ball), face_round));
+	}
+#endif
+	v_normal = NORMAL;
+#ifndef ANIME_OUTLINE
+	if (shine_strength > 0.0) {
+		float lift = dot(VIEW, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		float shine = texture(shine_tex, UV + vec2(0.0, lift * shine_slide)).r;
+		base.rgb = mix(base.rgb, shine_color, shine * shine_strength * smoothstep(0.1, 0.7, dot(NORMAL, VIEW)));
+	}
+#endif
+	v_rim_mask = texture(rim_tex, UV).r;
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP_DEPTH = normal_strength;
+	v_occlusion = mix(vec3(1.0), texture(occlusion_tex, UV).rgb, occlusion_strength);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	METALLIC = 0.0;
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
+	vec3 ambient = mix(anime_ambient_bottom.rgb, anime_ambient_top.rgb, mix(up, 0.6, ambient_flatness));
+	ambient = max(fit(grey_down(ambient) * ambient_strength / light_limit), vec3(light_minimum));
+	ALBEDO = base.rgb * (1.0 - ambient);
+	EMISSION = base.rgb * ambient * light_limit;
+	AO = anime_ambient_top.w > 0.5 ? 0.0 : ambient_strength; // the engine's own ambient light
+}
+
+void light() {
+	vec3 color = grey_down(LIGHT_COLOR / PI);
+	// A lamp's ATTENUATION is its reach and its cast shadow in one. The sun's is only the shadow.
+	float cast = LIGHT_IS_DIRECTIONAL ? smoothstep(0.1, 0.9, ATTENUATION) : 1.0;
+	float reach = LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION;
+
+#ifdef ANIME_OUTLINE
+	vec3 flat_add = fit(color * reach * mix(LIGHT_IS_DIRECTIONAL ? sun_wrap : lamp_wrap, 1.0, 0.6) / light_limit);
+	vec3 flat_sum = DIFFUSE_LIGHT / light_limit;
+	DIFFUSE_LIGHT = (flat_sum + flat_add - flat_sum * flat_add) * light_limit;
+#else
+	float plain = dot(v_normal, LIGHT);
+	float bumped = dot(NORMAL, LIGHT);
+	float facing = (mix(plain, bumped, shade_normals) * 0.5 + 0.5) * v_occlusion.r;
+	float facing_deep = (mix(plain, bumped, deep_normals) * 0.5 + 0.5) * v_occlusion.g;
+
+	// Each step is worked out in full light and in full cast shadow, then blended by the shadow map. Putting the
+	// shadow map through the hard step instead would cut its soft edge into stairs.
+	vec3 open = vec3(band(facing, shade_border, shade_blur), band(facing, shade_border - edge_width, shade_blur),
+			band(facing_deep, deep_border, deep_blur));
+	float kept = 1.0 - shade_receive;
+	vec3 covered = vec3(band(facing * kept, shade_border, shade_blur), band(facing * kept, shade_border - edge_width, shade_blur),
+			band(facing_deep * (1.0 - deep_receive), deep_border, deep_blur));
+	vec3 steps = mix(covered, open, cast);
+
+	vec3 shade = shade_color * mix(vec3(1.0), deep_color, deep_strength * (1.0 - steps.z));
+	vec3 tint = mix(shade, vec3(1.0), steps.x);
+	tint = mix(tint, tint * edge_color, clamp(steps.y - steps.x, 0.0, 1.0));
+	float away = mix(LIGHT_IS_DIRECTIONAL ? sun_wrap : lamp_wrap, 1.0, steps.x);
+
+	vec3 add = fit(color * reach * away / light_limit) * tint;
+	vec3 sum = DIFFUSE_LIGHT / light_limit;
+	DIFFUSE_LIGHT = (sum + add - sum * add) * light_limit;
+
+	if (rim_strength > 0.0) {
+		float edge = 1.0 - clamp(dot(v_normal, VIEW), 0.0, 1.0);
+		float side = smoothstep(-0.35, 0.25, plain) * smoothstep(0.5, -0.3, dot(LIGHT, VIEW));
+		SPECULAR_LIGHT += fit(color * reach) * rim_color * band(edge, 1.0 - rim_width, rim_blur) * side * cast * rim_strength * v_rim_mask;
+	}
+#endif
+}

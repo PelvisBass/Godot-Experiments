@@ -1,7 +1,7 @@
 # Godot 4.8 experiments
 
 Reusable game-tech prototypes for Godot 4.8: strand hair, simulated water, liquid in bottles, grass and forests,
-weather, volumetric clouds and characters that keep their own balance. Each one is a self-contained folder you can copy into your own project.
+weather, volumetric clouds, an anime shader and characters that keep their own balance. Each one is a self-contained folder you can copy into your own project.
 Free to use under the [MIT licence](LICENSE).
 
 <table>
@@ -21,6 +21,7 @@ Free to use under the [MIT licence](LICENSE).
     <td align="center"><a href="#retroreflection"><img src="docs/images/thumb_shaders.jpg" alt="Retroreflection"><br>Retroreflection</a></td>
     <td align="center"><a href="#glass-and-rain"><img src="docs/images/thumb_glass.jpg" alt="Glass and rain"><br>Glass and rain</a></td>
     <td align="center"><a href="#active-ragdoll"><img src="docs/images/thumb_ragdoll.jpg" alt="Active ragdoll"><br>Active ragdoll</a></td>
+    <td align="center"><a href="#anime-shader"><img src="docs/images/thumb_anime.jpg" alt="Anime shader"><br>Anime shader</a></td>
   </tr>
 </table>
 
@@ -223,6 +224,24 @@ Window glass in any tint, and rain that behaves like water on it.
 **Cost:** 0.6 to 1.0 ms of frame time at 1080p for the windows and all the rain on them.
 
 **Docs:** [overview](docs/shader_experiments/glass.md)
+
+## Anime shader
+
+![A bus stop at noon, golden hour, on a rainy evening and at night](docs/images/anime.jpg)
+
+Cel shading for characters that stays clean under any number of lights.
+
+- Two shadow steps, outlines, rim light, painted hair shine and faces without ragged shadows
+- Works with every sun, spot and omni light. Lamps add up without burning out
+- The demo is a small country bus stop that brings together the clouds, rain, wet glass, retroreflective sign, grass,
+  trees and bottled liquid from the other experiments
+
+**Demo:** `experiments/anime_shader/demo/anime_demo.tscn`. `1`–`7` views, `N` time of day, `C` ordinary material,
+`V` send a car, right mouse and `WASD` `QE` move.
+
+**Cost:** 0.1 to 0.2 ms more than ordinary materials for two characters in a close-up. The whole demo takes 4.1 to 6.7 ms.
+
+**Docs:** [overview](docs/anime_shader/overview.md)
 
 ## Active ragdoll
 

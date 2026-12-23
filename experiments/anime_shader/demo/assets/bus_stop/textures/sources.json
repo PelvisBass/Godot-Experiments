@@ -1,0 +1,46 @@
+{
+ "road": {
+  "material": "road_japan",
+  "look": "exported default"
+ },
+ "sidewalk": {
+  "material": "sidewalk_concrete",
+  "look": "exported default"
+ },
+ "tactile": {
+  "material": "tactile_paving",
+  "look": "exported default"
+ },
+ "curb": {
+  "material": "curb_trim",
+  "look": "exported default"
+ },
+ "roof": {
+  "material": "corrugated_metal",
+  "look": "exported default"
+ },
+ "planks": {
+  "material": "wood_siding",
+  "look": "exported default"
+ },
+ "bench": {
+  "material": "deck_boards",
+  "look": "exported default"
+ },
+ "wood": {
+  "material": "aged_oak",
+  "look": "exported default"
+ },
+ "steel": {
+  "material": "galvanized_steel",
+  "look": "exported default"
+ },
+ "painted": {
+  "material": "painted_metal",
+  "look": "exported default"
+ },
+ "soil": {
+  "material": "bare_soil",
+  "look": "exported default"
+ }
+}

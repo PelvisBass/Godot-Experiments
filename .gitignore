@@ -1,3 +1,6 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Characters whose licence forbids sharing them. They stay on this computer.
+/experiments/anime_shader/demo/private/
