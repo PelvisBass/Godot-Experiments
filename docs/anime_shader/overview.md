@@ -221,8 +221,12 @@ ignores. The demo picks up the first two characters it finds; `B` switches betwe
 - Characters right behind each other on screen take turns, so a dense crowd follows changes of light more slowly.
 - With multisampling, a character whose middle has empty background right behind a gap may miss readings.
 - Two lamps on opposite sides leave a bright stripe down a face with `face_round`, where both reach.
-  With a painted face shadow, lamps close beside the head leave a dark band instead, because neither reaches the middle.
-- With light from nearly straight above, a painted face shadow changes quickly, because the light has no clear side there. Right overhead it counts as light from the front.
+  With a painted face shadow, lamps beside the head meet in the middle, up to 20 degrees behind it. Dim ones can leave a
+  faint brighter stripe there. Lamps further behind leave the middle dark, as they should.
+- That holds for the six lamps nearest to a face, omni and spot, in a running game. In the editor, and for more lamps, the
+  direction is taken from the skin itself, so a lamp very close beside the head counts as slightly behind it.
+- Light that passes over the head from front to back belongs to no side. The painted face then fades evenly into shadow
+  instead of showing an edge.
 - Outlines need smooth normals. Hard edges tear them open.
 - Volumetric clouds do not work with multisampling: it paints over them. The demo uses SMAA instead.
 - Not there yet: matcaps, light from behind through thin parts, gloss, glitter, dissolve, fur.
@@ -243,6 +247,9 @@ material to this one (with outlines) added 0.1 to 0.2 ms at 1080p and about 0.3 
 
 Portrait view at 1920 × 1080 with one character, three rounds of 220 frames each: 5.81 to 5.84 ms without the face features,
 5.80 to 5.86 ms with the painted shadow, 5.80 to 5.89 ms with the fringe shadow, 5.86 to 5.90 ms with eyes through hair.
+
+Worst case for the painted shadow, a face that fills the screen in the light of six lamps: 1.71 to 1.72 ms without it, 1.86 to
+1.87 ms with it, because the shader looks up where each lamp stands.
 
 ### Ambient light, compared with an ordinary white material
 

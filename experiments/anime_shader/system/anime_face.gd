@@ -5,6 +5,8 @@ extends BoneAttachment3D
 ## that show through hair. Add it below the Skeleton3D and pick the head
 ## bone. The position is stored per mesh, so characters can share their materials.
 
+const LAMPS: Array[StringName] = [&"face_lamp_1", &"face_lamp_2", &"face_lamp_3", &"face_lamp_4", &"face_lamp_5", &"face_lamp_6"]
+
 ## Middle of the head, measured from the head bone.
 @export var offset: Vector3 = Vector3(0.0, 0.08, 0.0)
 
@@ -35,12 +37,16 @@ func _process(delta: float) -> void:
 		meter = AnimeLightMeter.get_or_create(get_tree())
 	var sun: Vector3 = meter.sun_direction() if meter != null else Vector3.ZERO
 	_sun = sun if _sun == Vector3.ZERO else _sun.lerp(sun, 1.0 - exp(-8.0 * delta)) # one sun may replace another
+	var lamps: PackedVector3Array = meter.lamps_near(center, LAMPS.size()) if meter != null else PackedVector3Array()
 	for part: Variant in _parts: # may be freed already
 		if is_instance_valid(part):
 			(part as MeshInstance3D).set_instance_shader_parameter(&"face_center", center)
 			(part as MeshInstance3D).set_instance_shader_parameter(&"face_up", up)
 			(part as MeshInstance3D).set_instance_shader_parameter(&"face_front", ahead)
 			(part as MeshInstance3D).set_instance_shader_parameter(&"face_sun", _sun)
+			for i: int in LAMPS.size():
+				var lamp := Vector4(lamps[i].x, lamps[i].y, lamps[i].z, 1.0) if i < lamps.size() else Vector4.ZERO
+				(part as MeshInstance3D).set_instance_shader_parameter(LAMPS[i], lamp)
 
 
 ## The meshes that hang on the same skeleton.

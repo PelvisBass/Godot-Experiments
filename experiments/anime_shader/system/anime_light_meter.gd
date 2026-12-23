@@ -43,6 +43,7 @@ var _lightmaps: Dictionary[int, LightmapGIData] = {} # by instance id of the Lig
 var _baked: Dictionary[int, bool] = {}               # meshes with a lightmap of their own
 var _worlds: Dictionary[int, bool] = {}
 var _suns: PackedInt64Array = []
+var _lamps: PackedInt64Array = []
 var _check_all: bool = false
 var _added: int = 0 # meters made so far
 
@@ -155,6 +156,8 @@ func _note(node: Node) -> void:
 		_worlds[id] = true
 	elif node is DirectionalLight3D and not _suns.has(id):
 		_suns.append(id)
+	elif (node is OmniLight3D or node is SpotLight3D) and not _lamps.has(id):
+		_lamps.append(id)
 
 
 ## The direction towards the brightest sun, or zero.
@@ -169,6 +172,23 @@ func sun_direction() -> Vector3:
 			best = sun.light_energy * sun.light_color.get_luminance()
 			found = sun.global_basis.z.normalized()
 	return found
+
+
+## The nearest lamps that reach a spot, at most `most`.
+func lamps_near(spot: Vector3, most: int) -> PackedVector3Array:
+	var found: Array[Vector3] = []
+	for i: int in range(_lamps.size() - 1, -1, -1):
+		var lamp: Light3D = instance_from_id(_lamps[i]) as Light3D
+		if lamp == null:
+			_lamps.remove_at(i)
+		elif lamp.is_visible_in_tree() and lamp.light_energy > 0.0:
+			var reach: float = (lamp as OmniLight3D).omni_range if lamp is OmniLight3D else (lamp as SpotLight3D).spot_range
+			if lamp.global_position.distance_to(spot) < reach + 0.3:
+				found.append(lamp.global_position)
+	if found.size() > most:
+		found.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(spot) < b.distance_squared_to(spot))
+		found.resize(most)
+	return PackedVector3Array(found)
 
 
 func _check_shapes() -> void:

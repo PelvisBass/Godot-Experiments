@@ -95,6 +95,12 @@ instance uniform vec3 face_center = vec3(0.0); // world space, written by AnimeF
 instance uniform vec3 face_up = vec3(0.0, 1.0, 0.0);
 instance uniform vec3 face_front = vec3(0.0); // zero as long as there is no AnimeFace
 instance uniform vec3 face_sun = vec3(0.0);   // towards the sun, zero if there is none
+instance uniform vec4 face_lamp_1 = vec4(0.0); // where the nearest lamps are, w is 1 if there is one
+instance uniform vec4 face_lamp_2 = vec4(0.0);
+instance uniform vec4 face_lamp_3 = vec4(0.0);
+instance uniform vec4 face_lamp_4 = vec4(0.0);
+instance uniform vec4 face_lamp_5 = vec4(0.0);
+instance uniform vec4 face_lamp_6 = vec4(0.0);
 /** Painted shape of the shadow on a face for light from every side. Red is for light from the character's left, green
  * for light from the right: the brighter, the longer a spot stays lit as the light moves back. Blue 1 keeps the
  * ordinary shading, for ears and neck. AnimeFaceMap makes such a map from drawings. Needs AnimeFace. */
@@ -138,6 +144,7 @@ uniform float through_strength : hint_range(0.0, 1.0) = 0.6;
 
 varying float v_rim_mask;
 varying vec3 v_face_map;   // lit from the left, lit from the right, how much the map counts
+varying vec3 v_point;
 varying vec3 v_face_front; // view space
 varying vec3 v_face_left;
 varying vec3 v_normal;    // without the normal map, view space
@@ -183,23 +190,59 @@ vec3 ambient_from(vec3 world) {
 
 #ifndef ANIME_OUTLINE
 // How much a painted face is turned to the light, on the same scale as the ordinary shading: 0.5 is the edge of the
-// shadow. Only the direction around the head counts. Light from straight above or below has none and counts as light
-// from the front.
-float face_facing(vec3 light) {
+// shadow. Only the direction around the head counts. Straight above counts as light from the front.
+// Light that passes over the head from front to back belongs to no side. Then the whole face turns dark evenly, and
+// `soft` widens the edge so that this takes its time.
+// `rest` is for lamps: up to this many degrees behind the head, the edge waits in the middle of the face, so that two
+// lamps on opposite sides still meet there.
+float face_facing(vec3 light, float rest, out float soft) {
 	vec2 around = vec2(dot(light, v_face_left), dot(light, v_face_front));
 	float flatness = length(around);
-	float angle = degrees(acos(clamp(around.y / max(flatness, 0.001), -1.0, 1.0))) * smoothstep(0.05, 0.6, flatness);
+	float unsided = (1.0 - smoothstep(0.0, 0.5, abs(around.x))) * (1.0 - smoothstep(0.7, 1.0, flatness));
+	float angle = degrees(acos(clamp(around.y / max(flatness, 0.001), -1.0, 1.0)));
+	float hold = rest > 0.0 ? 87.0 : 90.0; // a little before the middle, or a hairline would stay between two lamps
+	angle = min(angle, hold + max(angle - 90.0 - rest, 0.0) * (180.0 - hold) / (90.0 - rest));
+	angle *= min(asin(min(flatness, 1.0)) / 0.96, 1.0); // counts in full from 55 degrees off the vertical
 	float lit_until = mix(v_face_map.g, v_face_map.r, smoothstep(-0.05, 0.05, around.x));
-	return 0.5 + (mix(face_shadow_from, face_shadow_to, lit_until) - angle) / 180.0;
+	soft = unsided * 0.8;
+	return 0.5 + (mix(mix(face_shadow_from, face_shadow_to, lit_until), 90.0, unsided) - angle) / 180.0;
+}
+
+// The direction of a lamp as seen from the middle of the head. From the skin itself, a lamp close beside the head would
+// seem to stand behind the middle of the face. `light` comes from the engine, which does not say where the lamp is, so
+// it is looked up among those AnimeFace has noted.
+vec3 from_head(vec3 light, mat4 to_view) {
+	vec4 lamps[6] = vec4[6](face_lamp_1, face_lamp_2, face_lamp_3, face_lamp_4, face_lamp_5, face_lamp_6);
+	vec3 center = (to_view * vec4(face_center, 1.0)).xyz;
+	float best = 0.995; // some room for lamps that move
+	vec3 found = light;
+	for (int i = 0; i < 6; i++) {
+		if (lamps[i].w > 0.5) {
+			vec3 lamp = (to_view * vec4(lamps[i].xyz, 1.0)).xyz;
+			float match = dot(normalize(lamp - v_point), light);
+			if (match > best) {
+				best = match;
+				found = normalize(lamp - center);
+			}
+		}
+	}
+	return found;
 }
 
 // The colour the cel shadow gives to light from one direction, and in alpha how lit the spot is. `plain` and `bumped`
 // say how much the surface faces the light, which comes from `light` in view space, without and with the normal map. `cast` is 0 in a cast shadow.
-vec4 cel_shade(vec3 light, float plain, float bumped, float cast) {
+vec4 cel_shade(vec3 light, float plain, float bumped, float cast, float rest) {
 	float facing = mix(plain, bumped, shade_normals) * 0.5 + 0.5;
 	float facing_deep = mix(plain, bumped, deep_normals) * 0.5 + 0.5;
+	float blur = shade_blur;
+	float blur_deep = deep_blur;
 	if (v_face_map.b > 0.0) {
-		float painted = face_facing(light);
+		float soft;
+		float painted = face_facing(light, rest, soft);
+#ifndef ANIME_SHADED
+		blur = max(blur, soft * v_face_map.b);
+		blur_deep = max(blur_deep, soft * v_face_map.b);
+#endif
 		facing = mix(facing, painted, v_face_map.b);
 		facing_deep = mix(facing_deep, painted, v_face_map.b);
 	}
@@ -211,11 +254,11 @@ vec4 cel_shade(vec3 light, float plain, float bumped, float cast) {
 
 	// Each step is worked out in full light and in full cast shadow, then blended by the shadow map. Putting the
 	// shadow map through the hard step instead would cut its soft edge into stairs.
-	vec3 open = vec3(band(facing, shade_border, shade_blur), band(facing, shade_border - edge_width, shade_blur),
-			band(facing_deep, deep_border, deep_blur));
+	vec3 open = vec3(band(facing, shade_border, blur), band(facing, shade_border - edge_width, blur),
+			band(facing_deep, deep_border, blur_deep));
 	float kept = 1.0 - shade_receive;
-	vec3 covered = vec3(band(facing * kept, shade_border, shade_blur), band(facing * kept, shade_border - edge_width, shade_blur),
-			band(facing_deep * (1.0 - deep_receive), deep_border, deep_blur));
+	vec3 covered = vec3(band(facing * kept, shade_border, blur), band(facing * kept, shade_border - edge_width, blur),
+			band(facing_deep * (1.0 - deep_receive), deep_border, blur_deep));
 	vec3 steps = mix(covered, open, cast);
 
 	vec3 shade = shade_color * mix(vec3(1.0), deep_color, deep_strength * (1.0 - steps.z));
@@ -279,6 +322,7 @@ void fragment() {
 	base.rgb *= outline_color;
 #else
 	v_face_map = vec3(0.0);
+	v_point = VERTEX;
 	v_face_front = (VIEW_MATRIX * vec4(face_front, 0.0)).xyz;
 	v_face_left = (VIEW_MATRIX * vec4(cross(face_up, face_front), 0.0)).xyz;
 	if (dot(face_front, face_front) > 0.5) {
@@ -321,7 +365,7 @@ void fragment() {
 		float one_sided = smoothstep(0.55, 1.1, source.w) * ambient_shade;
 		if (one_sided > 0.0) {
 			float facing = dot(world, source.xyz);
-			vec4 cel = cel_shade((VIEW_MATRIX * vec4(source.xyz, 0.0)).xyz, facing, facing, 1.0);
+			vec4 cel = cel_shade((VIEW_MATRIX * vec4(source.xyz, 0.0)).xyz, facing, facing, 1.0, 0.0);
 			ambient = mix(ambient, mix(average, ambient_from(source.xyz), cel.a) * cel.rgb, one_sided);
 		}
 #endif
@@ -351,7 +395,8 @@ void light() {
 #else
 	float plain = dot(v_normal, LIGHT);
 	float bumped = dot(NORMAL, LIGHT);
-	vec4 cel = cel_shade(LIGHT, plain, bumped, cast);
+	bool painted = v_face_map.b > 0.0 && !LIGHT_IS_DIRECTIONAL;
+	vec4 cel = cel_shade(painted ? from_head(LIGHT, VIEW_MATRIX) : LIGHT, plain, bumped, cast, painted ? 20.0 : 0.0);
 	float away = mix(LIGHT_IS_DIRECTIONAL ? sun_wrap : lamp_wrap, 1.0, cel.a);
 
 	vec3 add = fit(color * reach * away / light_limit) * cel.rgb;
