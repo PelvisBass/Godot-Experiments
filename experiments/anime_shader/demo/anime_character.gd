@@ -141,23 +141,32 @@ func _build_material(id: String) -> AnimeMaterial:
 			values.merge(_setup["materials"][group], true)
 	for key: String in values:
 		var value: Variant = values[key]
-		if value is String and key != "surface":
+		if value is String and key != "surface" and key != "through":
 			value = load(_folder.path_join("textures").path_join(value))
 		elif value is Array:
 			value = Color(value[0], value[1], value[2], value[3] if (value as Array).size() > 3 else 1.0)
 		match key:
 			"surface":
 				made.surface = AnimeMaterial.Surface[String(value).to_upper()]
+			"through":
+				made.through = AnimeMaterial.Through[String(value).to_upper()]
 			"both_sides":
 				made.both_sides = value
 			"priority":
 				made.render_priority = int(value)
-			"outline_width", "outline_color", "outline_mask":
+			"outline_width", "outline_color", "outline_mask", "through_strength", "through_mask":
 				made.set(key, value)
 			_:
 				made.set_shader_parameter(key, value)
 	made.refresh_outline()
 	return made
+
+
+## How clearly eyes and brows show through the hair.
+func show_through_hair(strength: float) -> void:
+	for material: AnimeMaterial in materials.values():
+		if material.through == AnimeMaterial.Through.HAIR:
+			material.through_strength = strength
 
 
 func _plain_version(id: String) -> StandardMaterial3D:

@@ -17,12 +17,55 @@ code was taken from it). It is a normal lit Godot material: every sun, spot and 
 | Many lights | Lamps combine as `a + b - a*b`, so their order never matters and the sum stops at `light_limit` instead of burning out |
 | Coloured light | Bright colours are dimmed as a whole, so their hue does not shift. `light_greyness` tames strong tints |
 | Ambient light | Sky, reflection probes, lightmaps, VoxelGI and SDFGI, added inside the same limit. Light that comes from one side draws a cel shadow (`ambient_shade`) |
-| Face | `face_round` lights the face like a smooth ball. The nose and fringe throw no ragged shadows |
+| Face | `face_round` lights the face like a smooth ball. The nose and fringe throw no ragged shadows. A painted map can draw the shadow instead, shape by shape |
+| Eyes through hair | Eyes, lashes and brows can show through the hair in front of them |
 | Rim | A band of light on edges that a lamp hits from behind or the side. It respects shadows |
 | Hair shine | A painted highlight that is lit like the hair and slides a little with the view |
 | Outline | A second, slightly larger pass in the surface colour. Width in metres, with a limit in pixels for close-ups |
 
 These are drawn effects, not a simulation of skin or hair.
+
+## Faces
+
+![Top: the painted shadow as the light moves around the head. Bottom: eyes through the hair, off and on](../images/anime_face.jpg)
+
+### Painted face shadows
+
+`face_shadow_tex` holds for every spot of the face how long it stays lit while the light moves around the head. The edge
+of the shadow then follows shapes that somebody drew, such as the lit triangle on the far cheek, and not the polygons.
+Only the direction around the head counts, and the shadow turns with the head.
+
+| Channel | Meaning |
+| :--- | :--- |
+| Red | light from the character's left |
+| Green | light from the character's right |
+| Blue | 1 keeps the ordinary shading, for ears and neck |
+| Alpha | how much the map counts |
+
+These are the channels and the formula of lilToon's SDF face shadows, except for alpha, which is the strength of the
+shadow there. The formula was checked against its source, but no finished lilToon map has been tried here. For a grey map
+that holds one side only, turn on `face_shadow_mirrored`; the texture layout then has to be symmetrical.
+
+To make a map, draw a few black and white pictures on the layout of the face texture: white is lit, for light at 60 to 120
+degrees off the front on the character's left. Create an `AnimeFaceMap` resource, put them in, choose where to save, press
+**Make the map**. Seven drawings at 512 × 512 take 1.4 seconds. Import the map with mipmaps and as linear data, not as a normal
+map. `demo/assets/shino/source/` has a complete example. A small `shade_blur` and `edge_width` (0.03 and 0.02) and
+`shade_receive` 0 suit such a face.
+
+### Eyes through hair
+
+In `AnimeShading`, raise `eyes_through_hair`. It recognises the parts by the names of their materials. On single materials,
+set `through`: *Hair*, *Face Skin* (hides eyeballs behind the lids), *Eyes* or *Brows* (also lashes, everything that lies on
+the skin). `through_strength` of the hair says how clearly they show.
+
+- It works with stencil marks and extra passes: the skin marks what the lids cover, eyes and brows are painted over the hair,
+  and the hair is drawn once more on top, half transparent. Its outline stays in front.
+- Eyes only show on the side of the head that faces the camera and through at most 15 cm, so not from behind and not through
+  somebody else's hair further in front.
+- Some avatars have one material for the whole face. Set it to *Brows* and give it a `through_mask` that is white on brows and
+  lashes only. Eyeballs then stay behind the hair, because skin of the same material cannot hide their edges.
+- The mask also helps with tears and other expressions hidden inside the head. Without it they show through as well.
+- It uses the stencil values 253 to 255. Hair with the surface *Blend* cannot take part.
 
 ## Bounced and baked light
 
@@ -90,6 +133,8 @@ Make a new `AnimeMaterial` like any other material, or convert one with `AnimeMa
 | Painted hues under coloured lamps | `light_greyness` towards 1 |
 | Less light from the surroundings | `ambient_strength` |
 | Light around the silhouette | `rim_strength`, `rim_width` |
+| A drawn shadow on the face | `face_shadow_tex`, see [Faces](#faces) |
+| Eyes and brows through the hair | `through`, or `eyes_through_hair` in `AnimeShading` |
 | Glowing parts | `glow_color`, `glow_strength`, `glow_tex` |
 | Thicker, thinner or no line | `outline_width` (metres), `outline_color`, `outline_mask` |
 | See-through or cut-out parts | `surface`. Blended surfaces get no outline |
@@ -126,7 +171,7 @@ above all with SDFGI. Measure your own before choosing defaults.
 ## The demo
 
 `experiments/anime_shader/demo/anime_demo.tscn`. `1`–`7` views, `N` time of day, `C` ordinary material, `V` car,
-`M` sound, `H` panel. Right mouse looks, `WASD` `QE` moves.
+`T` eyes through hair, `M` sound, `H` panel. Right mouse looks, `WASD` `QE` moves.
 
 The bus stop borrows from the other experiments: clouds, wind, rain and puddles, wet glass, retroreflective sign, grass,
 impostor trees and a bottle of soda on the bench. The sign flares up only for whoever sits in the car (view 5 at night).
@@ -157,9 +202,11 @@ ignores. The demo picks up the first two characters it finds; `B` switches betwe
 - Characters right behind each other on screen take turns, so a dense crowd follows changes of light more slowly.
 - With multisampling, a character whose middle has empty background right behind a gap may miss readings.
 - Two lamps on opposite sides leave a bright stripe down a face with `face_round`, where both reach.
+  A painted face shadow has no such stripe.
+- With light from nearly straight above, a painted face shadow changes quickly, because the light has no clear side there.
 - Outlines need smooth normals. Hard edges tear them open.
 - Volumetric clouds do not work with multisampling: it paints over them. The demo uses SMAA instead.
-- Not there yet: painted face shadow maps, eyes and brows through the hair, matcaps, gloss, glitter, dissolve, fur.
+- Not there yet: matcaps, light from behind through thin parts, gloss, glitter, dissolve, fur.
 
 ## Measurements
 
@@ -174,6 +221,9 @@ RTX 5070, Ryzen 5 9600X, December 2026, medians of 150 frames, V-sync off. GPU t
 
 Most of that is scenery and weather. With two characters in the portrait view, switching both from the ordinary
 material to this one (with outlines) added 0.1 to 0.2 ms at 1080p and about 0.3 ms at 3360 × 1410.
+
+Portrait view at 1920 × 1080 with one character, three rounds of 250 frames each: 5.81 to 5.85 ms without the face features,
+5.82 to 5.84 ms with the painted shadow, 5.88 to 5.90 ms with eyes through hair.
 
 ### Ambient light, compared with an ordinary white material
 

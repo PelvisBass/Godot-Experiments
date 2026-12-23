@@ -19,6 +19,13 @@ extends Node
 @export_tool_button("Shade the model") var _shade_button: Callable = shade
 @export_tool_button("Give the look to every material") var _look_button: Callable = give_look
 @export_tool_button("Back to the ordinary materials") var _restore_button: Callable = restore
+## Lets eyes and brows show through the hair, 0 for not at all. Finds hair, eyes, brows and face skin by the names of the
+## materials. Where a name says nothing, set `through` on the material itself.
+@export_range(0.0, 1.0) var eyes_through_hair: float = 0.0:
+	set(value):
+		eyes_through_hair = value
+		if is_node_ready(): # a loaded scene keeps what is saved in its materials
+			_show_eyes()
 ## The bone that carries the head, for materials with `face_round`. Found by name if left empty.
 @export var head_bone: StringName = &"":
 	set(value):
@@ -50,9 +57,26 @@ func shade() -> Dictionary[String, AnimeMaterial]:
 		return {}
 	_open_for_changes(target)
 	var made: Dictionary[String, AnimeMaterial] = AnimeMaterial.shade(target, look, outline_width)
+	if eyes_through_hair > 0.0:
+		_show_eyes()
 	_place_face()
 	print("Anime shader: %d new materials on %s" % [made.size(), target.name])
 	return made
+
+
+func _show_eyes() -> void:
+	for part: MeshInstance3D in _parts():
+		for i: int in part.get_surface_override_material_count():
+			var material: AnimeMaterial = part.get_active_material(i) as AnimeMaterial
+			if material == null:
+				continue
+			var role: AnimeMaterial.Through = AnimeMaterial.guess_through(material.resource_name)
+			if role == AnimeMaterial.Through.NONE:
+				role = material.through # set by hand
+			if role == AnimeMaterial.Through.HAIR:
+				material.through_strength = eyes_through_hair
+			material.through = role if eyes_through_hair > 0.0 else AnimeMaterial.Through.NONE
+	_changed()
 
 
 func give_look() -> void:

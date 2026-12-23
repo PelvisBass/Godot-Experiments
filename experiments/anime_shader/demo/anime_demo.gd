@@ -47,6 +47,7 @@ var _from: Dictionary = {}
 var _yaw: float = 0.0
 var _pitch: float = 0.0
 var _plain: bool = false
+var _through: bool = true
 var _cast: int = 0
 var _until_car: float = 6.0
 var _driving: bool = false
@@ -201,6 +202,12 @@ func toggle_compare() -> void:
 		character.show_plain(_plain)
 
 
+func toggle_through() -> void:
+	_through = not _through
+	for character: AnimeCharacter in characters:
+		character.show_through_hair(0.6 if _through else 0.0)
+
+
 ## Both, the first alone, the second alone.
 func next_cast() -> void:
 	show_only((_cast + 1) % 3 - 1 if characters.size() > 1 else -1)
@@ -324,6 +331,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_N: next_mood()
 			KEY_C: toggle_compare()
 			KEY_B: next_cast()
+			KEY_T: toggle_through()
 			KEY_V: send_car()
 			KEY_M: toggle_sound()
 			KEY_H: _panel.visible = not _panel.visible
@@ -354,6 +362,7 @@ func _build_panel() -> void:
 		if i != 2 or characters.size() > 1:
 			_button(grid, "%d  %s" % [i + 1, VIEWS[i][0]], set_view.bind(i))
 	_button(grid, "C  Compare", toggle_compare)
+	_button(grid, "T  Eyes through hair", toggle_through)
 	_button(grid, "V  Car", send_car)
 	if characters.size() > 1:
 		_button(grid, "B  Who is there", next_cast)

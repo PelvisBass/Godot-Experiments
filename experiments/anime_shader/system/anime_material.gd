@@ -8,6 +8,9 @@ extends ShaderMaterial
 ## above that pick one of several shaders or draw the outline.
 
 enum Surface { OPAQUE, CUTOUT, BLEND }
+## What a surface is when eyes show through hair: the hair, the skin around the eyes, the eyeballs with everything on
+## them, or brows and lashes, which lie on the skin.
+enum Through { NONE, HAIR, FACE_SKIN, EYES, BROWS }
 
 @export var surface: Surface = Surface.OPAQUE:
 	set(value):
@@ -33,6 +36,29 @@ enum Surface { OPAQUE, CUTOUT, BLEND }
 		outline_mask = value
 		refresh_outline()
 
+## Lets eyes and brows show through hair. Every surface that takes part needs its role: hair, face skin, eyes and brows.
+## AnimeShading finds them by name.
+@export var through: Through = Through.NONE:
+	set(value):
+		through = value
+		_pick_shader()
+		notify_property_list_changed()
+## On hair: how clearly they show.
+@export_range(0.0, 1.0) var through_strength: float = 0.6:
+	set(value):
+		through_strength = value
+		refresh_outline()
+## On eyes and brows: red says what shows. For a material that also paints other things, such as the mouth.
+@export var through_mask: Texture2D = null:
+	set(value):
+		through_mask = value
+		refresh_outline()
+
+# Stencil values. The face skin lowers the mark of the hair, so eyeballs only pass where no skin lies over them.
+const MARK_HAIR: int = 255
+const MARK_EYES: int = 254
+const MARK_SKIN: int = 253
+
 const OUTLINE_SHARES: Array[StringName] = [
 	&"albedo", &"albedo_tex", &"uv_scale", &"uv_offset", &"vertex_colors", &"alpha_tex", &"alpha_cutoff", &"light_limit", &"light_minimum", &"light_greyness",
 	&"sun_wrap", &"lamp_wrap", &"ambient_strength", &"ambient_flatness",
@@ -42,13 +68,16 @@ const OUTLINE_SHARES: Array[StringName] = [
 ## What belongs to one surface and is left alone by copy_look().
 const OWN: Array[StringName] = [
 	&"albedo", &"albedo_tex", &"alpha_tex", &"alpha_cutoff", &"normal_tex", &"normal_strength", &"occlusion_tex", &"rim_tex",
-	&"shine_tex", &"shine_strength", &"glow_tex", &"glow_color", &"face_round", &"uv_scale", &"uv_offset", &"vertex_colors",
+	&"shine_tex", &"shine_strength", &"glow_tex", &"glow_color", &"face_round",
+	&"face_shadow_tex", &"face_shadow_strength", &"face_shadow_mirrored", &"uv_scale", &"uv_offset", &"vertex_colors",
 	&"anime_light",
 ]
 
 var _line: ShaderMaterial = null
+var _again: ShaderMaterial = null # the pass for eyes through hair
 
 static var _shaders: Dictionary[String, Shader] = {}
+static var _uniforms: Array[StringName] = []
 static var _lock: Mutex = Mutex.new() # scenes may load on several threads
 
 
@@ -105,6 +134,20 @@ static func shade(model: Node, look: AnimeMaterial = null, line_width: float = 0
 	return made
 
 
+## What a material is likely to be, going by its name.
+static func guess_through(title: String) -> Through:
+	var words: String = title.to_lower()
+	if words.contains("brow") or words.contains("lash") or words.contains("eyeline"):
+		return Through.BROWS
+	if words.contains("eye") or words.contains("iris") or words.contains("pupil"):
+		return Through.EYES
+	if words.contains("hair") and not words.contains("chair"):
+		return Through.HAIR
+	if words.contains("face") and not words.contains("mouth"):
+		return Through.FACE_SKIN
+	return Through.NONE
+
+
 static func _shaded(source: BaseMaterial3D, look: AnimeMaterial, line_width: float, from: Dictionary[Material, AnimeMaterial], made: Dictionary[String, AnimeMaterial]) -> AnimeMaterial:
 	if not from.has(source):
 		var fresh: AnimeMaterial = from_standard(source)
@@ -136,40 +179,86 @@ func copy_look(other: AnimeMaterial) -> void:
 	outline_color = other.outline_color
 
 
-## The outline is a second material in `next_pass` that shares some settings with this one. It follows by itself: at once
-## in the editor and after set(), and within a moment in a running game. Call this to see a change in the same frame.
+## Outline and see-through hair are further materials in `next_pass` that share settings with this one. They follow by
+## themselves: at once in the editor and after set(), and within a moment in a running game. Call this to see a change in
+## the same frame.
 func refresh_outline() -> void:
-	var theirs: Material = next_pass # a pass that is not ours stays, behind the line
-	if theirs != null and theirs.has_meta(&"anime_outline"):
+	var theirs: Material = next_pass # a pass that is not ours stays, behind our own
+	while theirs != null and theirs.has_meta(&"anime_outline"):
 		theirs = theirs.next_pass
+	_again = _through_pass(theirs)
+	var after: Material = _again if _again != null else theirs
 	if outline_width <= 0.0 or surface == Surface.BLEND:
 		_line = null
-		next_pass = theirs
-		return
-	if _line == null: # a duplicated material must not share the line of the original
-		_line = ShaderMaterial.new()
-		_line.set_meta(&"anime_outline", true)
-	_line.shader = _shader(PackedStringArray(["cull_front"]), "#define ANIME_OUTLINE\n" + ("#define ANIME_CUTOUT\n" if surface == Surface.CUTOUT else ""))
-	_line.set_shader_parameter(&"outline_width", outline_width)
-	_line.set_shader_parameter(&"outline_color", outline_color)
-	_line.set_shader_parameter(&"outline_tex", outline_mask)
-	_line.next_pass = theirs
-	next_pass = _line
+	else:
+		if _line == null: # a duplicated material must not share the line of the original
+			_line = _own_pass()
+		_line.shader = _shader(PackedStringArray(["cull_front"]), "#define ANIME_OUTLINE\n" + ("#define ANIME_CUTOUT\n" if surface == Surface.CUTOUT else ""))
+		_line.set_shader_parameter(&"outline_width", outline_width)
+		_line.set_shader_parameter(&"outline_color", outline_color)
+		_line.set_shader_parameter(&"outline_tex", outline_mask)
+		_line.next_pass = after
+	next_pass = _line if _line != null else after
 	sync_outline()
+
+
+static func _own_pass() -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.set_meta(&"anime_outline", true)
+	return made
+
+
+## All of these are drawn before other transparent things, so that glass and rain in front of the hair cover them.
+func _through_pass(after: Material) -> ShaderMaterial:
+	if through == Through.NONE or (through == Through.HAIR and surface == Surface.BLEND):
+		return null
+	var made: ShaderMaterial = _again if _again != null else _own_pass()
+	var modes := PackedStringArray(["cull_disabled" if both_sides else "cull_back", "blend_mix", "depth_draw_never"])
+	var defines: String = ["", "#define ANIME_CUTOUT\n", "#define ANIME_BLEND\n"][surface]
+	var layer: int = surface + clampi(render_priority, -10, 10) # opaque below cut-out below blended, as they would lie
+	match through:
+		Through.HAIR:
+			made.shader = _shader(modes, defines + "#define ANIME_VEIL\n", "read, compare_greater_or_equal, %d" % MARK_EYES)
+			made.set_shader_parameter(&"through_strength", through_strength)
+			made.render_priority = -60
+		Through.FACE_SKIN:
+			modes.append_array(["depth_test_disabled", "unshaded"])
+			made.shader = _shader(modes, defines + "#define ANIME_COVER\n", "read, write, compare_less_or_equal, %d" % MARK_SKIN)
+			made.render_priority = -120
+		_:
+			modes.append("depth_test_disabled")
+			var mark: int = MARK_EYES if through == Through.EYES else MARK_SKIN
+			made.shader = _shader(modes, defines + "#define ANIME_THROUGH\n", "read, write, compare_less_or_equal, %d" % mark)
+			made.set_shader_parameter(&"through_tex", through_mask)
+			made.render_priority = (-105 if through == Through.EYES else -80) + layer
+	made.next_pass = after
+	return made
 
 
 ## Passes on what has changed. AnimeLightMeter calls this now and then.
 func sync_outline() -> void:
-	if _line == null:
-		return
-	for id: StringName in OUTLINE_SHARES:
+	if _line != null:
+		_share(_line, OUTLINE_SHARES)
+	if _again != null:
+		_share(_again, _uniforms_of(shader))
+
+
+func _share(with: ShaderMaterial, ids: Array[StringName]) -> void:
+	for id: StringName in ids:
 		var value: Variant = get_shader_parameter(id)
-		if _line.get_shader_parameter(id) != value:
-			_line.set_shader_parameter(id, value)
+		if with.get_shader_parameter(id) != value:
+			with.set_shader_parameter(id, value)
+
+
+static func _uniforms_of(from: Shader) -> Array[StringName]:
+	if _uniforms.is_empty(): # the same for every variant, since the includes declare them all
+		for entry: Dictionary in from.get_shader_uniform_list():
+			_uniforms.append(entry["name"])
+	return _uniforms
 
 
 func _set(property: StringName, _value: Variant) -> bool:
-	if _line != null and property.begins_with("shader_parameter/"):
+	if (_line != null or _again != null) and property.begins_with("shader_parameter/"):
 		sync_outline.call_deferred()
 	return false
 
@@ -177,6 +266,10 @@ func _set(property: StringName, _value: Variant) -> bool:
 func _validate_property(property: Dictionary) -> void:
 	if property.name == "shader_parameter/anime_light":
 		property.usage = PROPERTY_USAGE_NONE # handed out by AnimeLightMeter, nothing to set or save
+	elif property.name == "through_strength" and through != Through.HAIR:
+		property.usage = PROPERTY_USAGE_STORAGE
+	elif property.name == "through_mask" and through != Through.EYES and through != Through.BROWS:
+		property.usage = PROPERTY_USAGE_STORAGE
 
 
 func _pick_shader() -> void:
@@ -189,17 +282,18 @@ func _pick_shader() -> void:
 			defines = "#define ANIME_BLEND\n"
 			modes.append("blend_mix")
 			modes.append("depth_draw_opaque")
-	shader = _shader(modes, defines)
+	shader = _shader(modes, defines, "write, %d" % MARK_HAIR if through == Through.HAIR and surface != Surface.BLEND else "")
 	refresh_outline()
 
 
-static func _shader(modes: PackedStringArray, defines: String) -> Shader:
-	var key: String = ",".join(modes) + defines
+static func _shader(modes: PackedStringArray, defines: String, stencil: String = "") -> Shader:
+	var key: String = ",".join(modes) + defines + stencil
 	_lock.lock()
 	if not _shaders.has(key):
 		var folder: String = (AnimeMaterial as Script).resource_path.get_base_dir()
 		var made := Shader.new()
-		made.code = "shader_type spatial;\nrender_mode %s;\n%s#include \"%s/shaders/anime_surface.gdshaderinc\"\n" % [", ".join(modes), defines, folder]
+		made.code = "shader_type spatial;\nrender_mode %s;\n%s%s#include \"%s/shaders/anime_surface.gdshaderinc\"\n" % [
+				", ".join(modes), "" if stencil.is_empty() else "stencil_mode %s;\n" % stencil, defines, folder]
 		_shaders[key] = made
 	var found: Shader = _shaders[key]
 	_lock.unlock()

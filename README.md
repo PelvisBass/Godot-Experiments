@@ -231,7 +231,9 @@ Window glass in any tint, and rain that behaves like water on it.
 
 Cel shading for characters that stays clean under any number of lights.
 
-- Two shadow steps, outlines, rim light, painted hair shine and faces without ragged shadows
+- Two shadow steps, outlines, rim light and painted hair shine
+- Painted face shadows that follow the light around the head, with a tool that makes the map from a few drawings
+- Eyes and brows that show through the hair
 - Works with every sun, spot and omni light. Lamps add up without burning out
 - Takes bounced and baked light from reflection probes, lightmaps, VoxelGI and SDFGI, with a ready-made quality switch
 - One button in the editor puts it on a whole model
@@ -239,7 +241,7 @@ Cel shading for characters that stays clean under any number of lights.
   trees and bottled liquid from the other experiments
 
 **Demo:** `experiments/anime_shader/demo/anime_demo.tscn`. `1`–`7` views, `N` time of day, `C` ordinary material,
-`V` send a car, right mouse and `WASD` `QE` move. `light_room.tscn` next to it switches between the kinds of bounced light.
+`T` eyes through hair, `V` send a car, right mouse and `WASD` `QE` move. `light_room.tscn` next to it switches between the kinds of bounced light.
 
 **Cost:** 0.1 to 0.2 ms more than ordinary materials for two characters in a close-up. The whole demo takes 4.1 to 6.7 ms.
 

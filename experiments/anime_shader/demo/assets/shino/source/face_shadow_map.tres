@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AnimeFaceMap" format=3]
+
+[ext_resource type="Script" path="res://experiments/anime_shader/system/anime_face_map.gd" id="0"]
+[ext_resource type="Texture2D" path="res://experiments/anime_shader/demo/assets/shino/source/face_shadow_1.png" id="1"]
+[ext_resource type="Texture2D" path="res://experiments/anime_shader/demo/assets/shino/source/face_shadow_2.png" id="2"]
+[ext_resource type="Texture2D" path="res://experiments/anime_shader/demo/assets/shino/source/face_shadow_3.png" id="3"]
+[ext_resource type="Texture2D" path="res://experiments/anime_shader/demo/assets/shino/source/face_shadow_4.png" id="4"]
+[ext_resource type="Texture2D" path="res://experiments/anime_shader/demo/assets/shino/source/face_shadow_5.png" id="5"]
+[ext_resource type="Texture2D" path="res://experiments/anime_shader/demo/assets/shino/source/face_shadow_6.png" id="6"]
+[ext_resource type="Texture2D" path="res://experiments/anime_shader/demo/assets/shino/source/face_shadow_7.png" id="7"]
+
+[resource]
+script = ExtResource("0")
+drawings = Array[Texture2D]([ExtResource("1"), ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")])
+size = 512
+save_to = "res://experiments/anime_shader/demo/assets/shino/textures/face_shadow.png"

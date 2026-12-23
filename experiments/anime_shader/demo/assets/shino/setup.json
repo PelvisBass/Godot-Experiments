@@ -916,7 +916,8 @@
     1
    ],
    "deep_strength": 0,
-   "edge_width": 0
+   "edge_width": 0,
+   "through": "eyes"
   },
   "F00_000_00_FaceEyeline_00_FACE": {
    "surface": "blend",
@@ -937,7 +938,8 @@
     1
    ],
    "shade_receive": 0,
-   "deep_receive": 0
+   "deep_receive": 0,
+   "through": "brows"
   },
   "F00_000_00_FaceEyelash_00_FACE": {
    "surface": "blend",
@@ -958,7 +960,8 @@
     1
    ],
    "shade_receive": 0,
-   "deep_receive": 0
+   "deep_receive": 0,
+   "through": "brows"
   },
   "F00_000_00_FaceBrow_00_FACE": {
    "surface": "blend",
@@ -979,7 +982,8 @@
     1
    ],
    "shade_receive": 0,
-   "deep_receive": 0
+   "deep_receive": 0,
+   "through": "brows"
   },
   "F00_000_00_EyeIris_00_EYE": {
    "surface": "cutout",
@@ -991,7 +995,8 @@
    ],
    "deep_strength": 0,
    "edge_width": 0,
-   "alpha_cutoff": 0.5
+   "alpha_cutoff": 0.5,
+   "through": "eyes"
   },
   "F00_000_00_EyeHighlight_00_EYE": {
    "surface": "blend",
@@ -1004,7 +1009,8 @@
    ],
    "deep_strength": 0,
    "edge_width": 0,
-   "priority": 4
+   "priority": 4,
+   "through": "eyes"
   },
   "F00_000_00_Face_00_SKIN": {
    "surface": "opaque",
@@ -1016,7 +1022,7 @@
     0.76
    ],
    "shade_border": 0.4,
-   "shade_blur": 0.1,
+   "shade_blur": 0.03,
    "deep_color": [
     0.95,
     0.86,
@@ -1028,7 +1034,7 @@
     0.72,
     0.68
    ],
-   "edge_width": 0.05,
+   "edge_width": 0.018,
    "outline_width": 0.0016,
    "outline_color": [
     0.62,
@@ -1038,8 +1044,12 @@
    "rim_strength": 0.35,
    "outline_mask": "face_out.png",
    "face_round": 0.9,
-   "shade_receive": 0.12,
-   "deep_receive": 0
+   "shade_receive": 0,
+   "deep_receive": 0,
+   "face_shadow_tex": "face_shadow.png",
+   "face_shadow_mirrored": true,
+   "through": "face_skin",
+   "deep_strength": 0.5
   },
   "F00_000_00_EyeExtra_01_EYE": {
    "surface": "blend",
@@ -1051,7 +1061,8 @@
    ],
    "deep_strength": 0,
    "edge_width": 0,
-   "priority": 1
+   "priority": 1,
+   "through": "eyes"
   },
   "F00_001_01_Body_00_SKIN": {
    "surface": "cutout",
@@ -1217,7 +1228,8 @@
     0.2196,
     1
    ],
-   "rim_strength": 0.6
+   "rim_strength": 0.6,
+   "through": "hair"
   },
   "F00_000_Hair_00_HAIR_01": {
    "surface": "cutout",
@@ -1263,7 +1275,8 @@
     0.6,
     0.95
    ],
-   "shine_strength": 0.75
+   "shine_strength": 0.75,
+   "through": "hair"
   },
   "F00_000_Hair_00_HAIR_02": {
    "surface": "cutout",
@@ -1303,7 +1316,8 @@
     0.6,
     0.95
    ],
-   "shine_strength": 0.75
+   "shine_strength": 0.75,
+   "through": "hair"
   }
  }
 }

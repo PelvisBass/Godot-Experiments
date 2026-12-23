@@ -1,5 +1,10 @@
 // Cel shading that stays readable under any lights. AnimeMaterial writes the few lines above this include:
-// render modes and the defines ANIME_CUTOUT, ANIME_BLEND or ANIME_OUTLINE.
+// render modes, stencil and the defines ANIME_CUTOUT, ANIME_BLEND or ANIME_OUTLINE.
+//
+// Three more defines make the extra passes that let eyes and brows show through hair. They are drawn in this order:
+//   ANIME_COVER    face skin. Draws nothing, marks where the lids and the brow hide the eyeballs.
+//   ANIME_THROUGH  eyes and brows, painted over the hair.
+//   ANIME_VEIL     the hair once more, half transparent on top of them.
 //
 // The surface has a lit colour and two shadow colours. Every light picks between them with its own angle and cast
 // shadow. The results are joined with a screen blend, 1 - (1 - a)(1 - b), so the order of the lights does not matter
@@ -85,6 +90,14 @@ group_uniforms face;
 uniform float face_round : hint_range(0.0, 1.0) = 0.0;
 instance uniform vec3 face_center = vec3(0.0); // world space, written by AnimeFace
 instance uniform vec3 face_up = vec3(0.0, 1.0, 0.0);
+instance uniform vec3 face_front = vec3(0.0); // zero as long as there is no AnimeFace
+/** Painted shape of the shadow on a face for light from every side. Red is for light from the character's left, green
+ * for light from the right: the brighter, the longer a spot stays lit as the light moves back. Blue 1 keeps the
+ * ordinary shading, for ears and neck. AnimeFaceMap makes such a map from drawings. Needs AnimeFace. */
+uniform sampler2D face_shadow_tex : filter_linear_mipmap, hint_default_transparent;
+uniform float face_shadow_strength : hint_range(0.0, 1.0) = 1.0;
+/** For maps that only hold light from the character's left, in red. The other side is read mirrored. */
+uniform bool face_shadow_mirrored = false;
 
 group_uniforms glow;
 /** Light of the surface's own, on top of the brightness limit. For screens, lamps, eyes in the dark. */
@@ -103,7 +116,19 @@ uniform float outline_max_pixels = 2.5;   // keeps lines fine in a close-up, as 
 uniform sampler2D outline_tex : filter_linear_mipmap, hint_default_white;
 #endif
 
+#ifdef ANIME_THROUGH
+uniform sampler2D through_tex : filter_linear_mipmap, hint_default_white;
+uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
+const float THROUGH_REACH = 0.15; // metres of hair and air that eyes show through
+#endif
+#ifdef ANIME_VEIL
+uniform float through_strength : hint_range(0.0, 1.0) = 0.6;
+#endif
+
 varying float v_rim_mask;
+varying vec3 v_face_map;   // lit from the left, lit from the right, how much the map counts
+varying vec3 v_face_front; // view space
+varying vec3 v_face_left;
 varying vec3 v_normal;    // without the normal map, view space
 varying vec3 v_occlusion;
 
@@ -141,11 +166,26 @@ vec3 ambient_from(vec3 world) {
 }
 
 #ifndef ANIME_OUTLINE
+// How much a painted face is turned to the light, on the same scale as the ordinary shading: 0.5 is the edge of the
+// shadow. Only the direction around the head counts. Light from straight above has none and gives a middle value.
+float face_facing(vec3 light) {
+	vec2 around = vec2(dot(light, v_face_left), dot(light, v_face_front));
+	around /= max(length(around), 0.6);
+	return around.y * 0.5 + mix(v_face_map.g, v_face_map.r, smoothstep(-0.2, 0.2, around.x)) * 0.5 + 0.25;
+}
+
 // The colour the cel shadow gives to light from one direction, and in alpha how lit the spot is. `plain` and `bumped`
-// say how much the surface faces the light, without and with the normal map. `cast` is 0 in a cast shadow.
-vec4 cel_shade(float plain, float bumped, float cast) {
-	float facing = (mix(plain, bumped, shade_normals) * 0.5 + 0.5) * v_occlusion.r;
-	float facing_deep = (mix(plain, bumped, deep_normals) * 0.5 + 0.5) * v_occlusion.g;
+// say how much the surface faces the light, which comes from `light` in view space, without and with the normal map. `cast` is 0 in a cast shadow.
+vec4 cel_shade(vec3 light, float plain, float bumped, float cast) {
+	float facing = mix(plain, bumped, shade_normals) * 0.5 + 0.5;
+	float facing_deep = mix(plain, bumped, deep_normals) * 0.5 + 0.5;
+	if (v_face_map.b > 0.0) {
+		float painted = face_facing(light);
+		facing = mix(facing, painted, v_face_map.b);
+		facing_deep = mix(facing_deep, painted, v_face_map.b);
+	}
+	facing *= v_occlusion.r;
+	facing_deep *= v_occlusion.g;
 
 	// Each step is worked out in full light and in full cast shadow, then blended by the shadow map. Putting the
 	// shadow map through the hard step instead would cut its soft edge into stairs.
@@ -163,6 +203,17 @@ vec4 cel_shade(float plain, float bumped, float cast) {
 }
 #endif
 
+#ifdef ANIME_THROUGH
+// 1 where an eye or brow may show through the hair in front of it: on the side of the head that faces the camera, and
+// only a little way behind that hair, so not through somebody else's.
+float shows_through(vec3 vertex, vec3 view, vec3 center, vec2 screen, mat4 to_view) {
+	vec4 hair = to_view * vec4(screen * 2.0 - 1.0, textureLod(depth_texture, screen, 0.0).r, 1.0);
+	float gap = hair.z / hair.w - vertex.z;
+	float near = smoothstep(THROUGH_REACH, THROUGH_REACH * 0.7, gap);
+	return near * (dot(face_front, face_front) > 0.5 ? smoothstep(0.0, 0.3, dot(normalize(vertex - center), view)) : 1.0);
+}
+#endif
+
 void fragment() {
 	vec4 base = texture(albedo_tex, UV) * albedo;
 	if (vertex_colors) {
@@ -173,7 +224,28 @@ void fragment() {
 	ALPHA = base.a * texture(alpha_tex, UV).r;
 #endif
 #ifdef ANIME_CUTOUT
+#if defined(ANIME_COVER) || defined(ANIME_THROUGH) || defined(ANIME_VEIL)
+	if (ALPHA < alpha_cutoff) {
+		discard;
+	}
+	ALPHA = 1.0;
+#else
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
+#endif
+#endif
+#ifdef ANIME_COVER
+	ALPHA = 0.0;
+#endif
+#ifdef ANIME_THROUGH
+	float through = shows_through(VERTEX, VIEW, (VIEW_MATRIX * vec4(face_center, 1.0)).xyz, SCREEN_UV, INV_PROJECTION_MATRIX);
+#ifdef ANIME_BLEND
+	ALPHA *= through * texture(through_tex, UV).r;
+#else
+	ALPHA = through * texture(through_tex, UV).r;
+#endif
+#endif
+#ifdef ANIME_VEIL
+	ALPHA = 1.0 - through_strength;
 #endif
 #ifdef ANIME_OUTLINE
 	if (textureLod(outline_tex, UV, 0.0).r < 0.02) {
@@ -181,6 +253,16 @@ void fragment() {
 	}
 	base.rgb *= outline_color;
 #else
+	v_face_map = vec3(0.0);
+	v_face_front = (VIEW_MATRIX * vec4(face_front, 0.0)).xyz;
+	v_face_left = (VIEW_MATRIX * vec4(cross(face_up, face_front), 0.0)).xyz;
+	if (dot(face_front, face_front) > 0.5) {
+		vec4 map = texture(face_shadow_tex, UV);
+		if (face_shadow_mirrored) {
+			map.gb = vec2(texture(face_shadow_tex, vec2(1.0 - UV.x, UV.y)).r, 0.0);
+		}
+		v_face_map = vec3(map.rg, (1.0 - map.b) * map.a * face_shadow_strength);
+	}
 	if (face_round > 0.0) {
 		vec3 up = normalize((VIEW_MATRIX * vec4(face_up, 0.0)).xyz);
 		vec3 ball = VERTEX - (VIEW_MATRIX * vec4(face_center, 1.0)).xyz;
@@ -214,7 +296,7 @@ void fragment() {
 		float one_sided = smoothstep(0.55, 1.1, source.w) * ambient_shade;
 		if (one_sided > 0.0) {
 			float facing = dot(world, source.xyz);
-			vec4 cel = cel_shade(facing, facing, 1.0);
+			vec4 cel = cel_shade((VIEW_MATRIX * vec4(source.xyz, 0.0)).xyz, facing, facing, 1.0);
 			ambient = mix(ambient, mix(average, ambient_from(source.xyz), cel.a) * cel.rgb, one_sided);
 		}
 #endif
@@ -241,7 +323,7 @@ void light() {
 #else
 	float plain = dot(v_normal, LIGHT);
 	float bumped = dot(NORMAL, LIGHT);
-	vec4 cel = cel_shade(plain, bumped, cast);
+	vec4 cel = cel_shade(LIGHT, plain, bumped, cast);
 	float away = mix(LIGHT_IS_DIRECTIONAL ? sun_wrap : lamp_wrap, 1.0, cel.a);
 
 	vec3 add = fit(color * reach * away / light_limit) * cel.rgb;
