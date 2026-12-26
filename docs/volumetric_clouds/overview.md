@@ -91,6 +91,10 @@ weather map, not by the shell:
   cone-tail sample) so billow-scale self-shadowing stays crisp in a 10 km layer. A back-scatter
   phase floor (`back_scatter_floor`). Crease/core ambient occlusion,
   `pow(1 − profile, 0.5) × mix(0.3, 1, e^(−0.12·τ_sun))` (`crease_darkening`).
+- **Seeping light** (`seeping_light`): the octaves fade exponentially, so the underside of a thick deck went nearly
+  black. Light scattered very many times falls off with one over the optical depth instead (diffusion, two-stream
+  approximation), which is a floor under the octaves: `seeping_light × max(sun height, 0.15) / (1 + 0.11·τ_sun)`.
+  0.05 suits the demo; around 0.14 an overcast sky is bright, but clouds seen from above lose their shading.
 - **Upper layers** (`upper_layer()` in `cloud_trace.glsl`) are lit 2D slabs on their own shells,
   composited **inside the march** at the step where the ray crosses each slab. The volume now
   spans their altitudes, so "camera above the slab" cannot decide the order. That first version
@@ -211,6 +215,11 @@ T / Shift+T time of day, P pause drift, H panel.
 - **Extruded footprints.** A weather map whose coverage saturates to 1 inside blobs produces
   prism-shaped clouds (flat tops, vertical walls). Local coverage is now a soft field
   (`C ± 0.4`) that only sets the 3D noise threshold.
+- **Shadows of clouds that are not there.** The shadow map used the cheap density, which leaves out the erosion by
+  detail noise, so shadows were much larger than the clouds. Measured in another project at noon with coverage 0.34, the
+  sun reached 34% of the ground instead of 49%. It uses the full density now, for about 0.1 ms.
+- **Stale shaders after a change to a `.glslinc`.** Godot does not import the `.glsl` files that include it again. If
+  bindings changed, they fail with "All the shader bindings for the given set must be covered". Reimport every `.glsl` file.
 - **Offset wrapping.** Wind offsets accumulate in 64-bit GDScript floats and are wrapped per texture
   at that texture's own tile size, so nothing pops when an offset wraps. `Vector2` is 32-bit, so it
   is not used for the accumulators.
@@ -322,8 +331,8 @@ downscale):**
   from above. That is plausible, but individual towers are best seen in Thunderheads.
 - **Towers have steep, pillar-like sides** below the cauliflower tops. Real towering cumulus do,
   but there is no horizontal widening with height except the anvil.
-- **Cirrus** seen near the zenith shows its domain warp as marbled swirls; it reads best toward
-  the horizon. The upper layers are 2D, so they do not cast or receive shadows and ignore the
+- **Cirrus** reads as feathered streaks, also near the zenith since its domain warp became wider and weaker (it
+  showed as marbled swirls before). The upper layers are 2D, so they do not cast or receive shadows and ignore the
   stylized branch.
 - **Grey band at the horizon** from high altitude, where the trace reaches its maximum distance
   and haze takes over. This predates the cloud-types pass.

@@ -11,7 +11,7 @@ layout(std140, set = 0, binding = 0) uniform CloudParams {
 	vec4 cam_pos;           // xyz camera world position, w = planet radius
 	vec4 layer;             // x base altitude, y top altitude, z ground_y, w max trace distance
 	vec4 sun_dir;           // xyz toward the sun, w = sun illuminance multiplier
-	vec4 sun_color;         // rgb sun colour, w = time (s)
+	vec4 sun_color;         // rgb sun colour, w = light that seeps through thick clouds
 	vec4 amb_top;           // rgb sky ambient from above, w = ambient strength
 	vec4 amb_bottom;        // rgb ground-bounce ambient, w = lightning world x
 	vec4 weather;           // x coverage, y dominant type (read by the weather pass only), z density, w erosion

@@ -35,7 +35,7 @@ void main() {
 	for (int i = 0; i < N; i++) {
 		vec3 p = p0 + L * (ds * (float(i) + 0.5));
 		float h01;
-		tau += cloud_density(p, true, h01) * P.light.x * ds;
+		tau += cloud_density(p, false, h01) * P.light.x * ds;
 	}
 	imageStore(out_shadow, id, vec4(exp(-tau)));
 }

@@ -273,7 +273,7 @@ func _process(delta: float) -> void:
 	f.append_array([0.0, 0.0, 0.0, planet_radius])
 	f.append_array([base, top, ground_height, s.max_distance])
 	f.append_array([sun_dir.x, sun_dir.y, sun_dir.z, sun_e * s.sun_intensity])
-	f.append_array([sun_col.r, sun_col.g, sun_col.b, Time.get_ticks_msec() * 0.001])
+	f.append_array([sun_col.r, sun_col.g, sun_col.b, s.seeping_light])
 	f.append_array([amb_t.r, amb_t.g, amb_t.b, s.ambient_strength])
 	f.append_array([amb_b.r, amb_b.g, amb_b.b, flash.x])
 	f.append_array([_weather["cloud_coverage"], _weather["cloud_type"], _weather["cloud_density"], _weather["cloud_erosion"]])

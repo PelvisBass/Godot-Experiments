@@ -105,8 +105,8 @@ vec4 upper_layer(vec3 ro, vec3 dir, float cam_alt, float alt, float cov, bool ci
 		vec2 uv = vec2(dot(q.xz, wdir), dot(q.xz, vec2(-wdir.y, wdir.x))) + P.upper_offset.zw;
 		float large = textureLod(shape_tex, vec3(uv / 45000.0, 0.21), 0.0).r;
 		// Domain warp so the strands bend and fan out instead of running in parallel rows.
-		vec2 warp = textureLod(shape_tex, vec3(uv / 18000.0, 0.66), 0.0).gb - 0.5;
-		vec2 wuv = uv + vec2(warp.x * 1200.0, warp.y * 1400.0);
+		vec2 warp = textureLod(shape_tex, vec3(uv / 45000.0, 0.66), 0.0).gb - 0.5;
+		vec2 wuv = uv + vec2(warp.x * 1200.0, warp.y * 700.0);
 		float streak = textureLod(detail_tex, vec3(wuv.x / 12000.0, 0.37, wuv.y / 1300.0), 0.0).r;
 		float fine = textureLod(detail_tex, vec3(wuv.x / 4000.0, 0.71, wuv.y / 350.0), 0.0).g;
 		float n = large * 0.6 + streak * 0.28 + fine * 0.12;
@@ -342,6 +342,9 @@ void main() {
 					b_k *= P.light2.w;
 				}
 				direct *= silver;
+				// Light scattered so often that it comes from everywhere. It falls off with one over the depth, not
+				// exponentially, which is why a closed deck is bright grey from below.
+				direct = max(direct, P.sun_color.w * max(L.y, 0.15) / (1.0 + 0.11 * tau_l));
 				// Optional Beer-Powder darkening of the sunward-facing edges (Schneider 15).
 				float powder = mix(1.0, 1.0 - exp(-sigma_t * 220.0), P.light2.y);
 				vec3 ambient = mix(P.amb_bottom.rgb * (1.0 - h01) * 0.8, P.amb_top.rgb, saturate(h01 * 1.3 + 0.15)) * P.amb_top.w;

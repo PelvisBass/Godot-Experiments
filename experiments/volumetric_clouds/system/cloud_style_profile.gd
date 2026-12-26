@@ -72,6 +72,8 @@ enum Quality { LOW, MEDIUM, HIGH, ULTRA }
 @export_range(0.15, 1.0, 0.01) var surface_sharpness: float = 0.35
 ## Multiplier on the sun light reaching the clouds.
 @export_range(0.0, 20.0, 0.05) var sun_intensity: float = 9.0
+## Light that seeps through thick clouds to their undersides. Makes an overcast sky bright or gloomy.
+@export_range(0.0, 0.5, 0.005) var seeping_light: float = 0.05
 ## Multiplier on sky/ground ambient light inside the clouds.
 @export_range(0.0, 4.0, 0.05) var ambient_strength: float = 1.0
 ## Haze density for distant clouds (1/m) at weather haze = 1.
